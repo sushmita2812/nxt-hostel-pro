@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,10 +12,16 @@ import { useNavigate } from 'react-router-dom';
 
 type UserRole = 'university_admin' | 'inspector';
 
+interface University {
+  id: string;
+  name: string;
+}
+
 export default function UserManagement() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [universities, setUniversities] = useState<University[]>([]);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -23,6 +29,28 @@ export default function UserManagement() {
     role: '' as UserRole | '',
     universityId: '',
   });
+
+  useEffect(() => {
+    fetchUniversities();
+  }, []);
+
+  const fetchUniversities = async () => {
+    const { data, error } = await supabase
+      .from('universities')
+      .select('id, name')
+      .order('name');
+
+    if (error) {
+      console.error('Error fetching universities:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load universities",
+        variant: "destructive",
+      });
+    } else {
+      setUniversities(data || []);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,22 +243,26 @@ export default function UserManagement() {
                 </Select>
               </div>
 
-              {/* University ID (conditional) */}
+              {/* University Name (conditional) */}
               {formData.role === 'university_admin' && (
                 <div className="space-y-2">
-                  <Label htmlFor="universityId">University ID *</Label>
-                  <Input
-                    id="universityId"
-                    type="text"
+                  <Label htmlFor="universityName">University Name *</Label>
+                  <Select
                     value={formData.universityId}
-                    onChange={(e) => setFormData({ ...formData, universityId: e.target.value })}
-                    placeholder="UUID of the university"
+                    onValueChange={(value) => setFormData({ ...formData, universityId: value })}
                     disabled={isLoading}
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Get this from the Universities table
-                  </p>
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a university" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {universities.map((university) => (
+                        <SelectItem key={university.id} value={university.id}>
+                          {university.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
 
