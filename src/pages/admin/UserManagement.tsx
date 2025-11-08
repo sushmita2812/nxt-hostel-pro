@@ -67,7 +67,7 @@ export default function UserManagement() {
     if (formData.role === 'university_admin' && !formData.universityId) {
       toast({
         title: "Validation Error",
-        description: "University ID is required for university admins",
+        description: "University is required for university admins",
         variant: "destructive",
       });
       return;
@@ -78,47 +78,36 @@ export default function UserManagement() {
     try {
       console.log('Creating user account:', formData.email);
 
-      // Step 1: Create auth user using admin API
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          data: {
-            full_name: formData.fullName,
-          },
-          emailRedirectTo: `${window.location.origin}/login`,
+      // Get current session token
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+
+      // Call edge function to create user with proper admin privileges
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-user`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+          fullName: formData.fullName,
+          role: formData.role,
+          universityId: formData.role === 'university_admin' ? formData.universityId : null,
+        }),
       });
 
-      if (authError) {
-        console.error('Auth creation error:', authError);
-        throw authError;
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to create user');
       }
 
-      if (!authData.user) {
-        throw new Error('No user data returned');
-      }
-
-      console.log('Auth user created:', authData.user.id);
-
-      // Step 2: Wait a moment for the profile trigger to complete
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Step 3: Insert user role using service role (bypasses RLS)
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({
-          user_id: authData.user.id,
-          role: formData.role,
-          university_id: formData.role === 'university_admin' ? formData.universityId : null,
-        });
-
-      if (roleError) {
-        console.error('Role assignment error:', roleError);
-        throw new Error('Failed to assign role');
-      }
-
-      console.log('Role assigned successfully');
+      console.log('User created successfully:', result);
 
       toast({
         title: "Success!",
