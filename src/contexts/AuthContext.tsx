@@ -65,19 +65,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    console.log('🔐 Attempting sign in for:', email);
-    
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) {
-      console.error('❌ Auth error:', error);
       return { error };
     }
-
-    console.log('✅ Auth successful, fetching role...');
 
     // Fetch role immediately after successful login
     if (data.user) {
@@ -88,16 +83,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (roleError) {
-        console.error('❌ Role fetch error:', roleError);
         return { error: new Error('Could not load user role') };
       }
 
       if (roleData) {
-        console.log('✅ Role loaded:', roleData.role);
         setUserRole(roleData.role as UserRole);
         setUniversityId(roleData.university_id);
       } else {
-        console.error('❌ No role found for user');
         return { error: new Error('User role not found') };
       }
     }
