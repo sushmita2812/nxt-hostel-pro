@@ -1,28 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
-import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Building2, CheckCircle2, AlertTriangle, AlertCircle, Users } from 'lucide-react';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 
 const ManagerDashboard = () => {
-  const { userRole, loading } = useAuth();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!loading && userRole !== 'manager') {
-      navigate('/unauthorized');
-    }
-  }, [userRole, loading, navigate]);
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
 
   return (
     <DashboardLayout title="Manager">

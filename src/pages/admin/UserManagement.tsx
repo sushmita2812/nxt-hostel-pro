@@ -145,7 +145,7 @@ export default function UserManagement() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate('/admin/dashboard')}
+            onClick={() => navigate(userRole === 'super_admin' ? '/admin/dashboard' : '/manager/dashboard')}
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Dashboard
