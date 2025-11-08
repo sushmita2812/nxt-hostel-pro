@@ -22,7 +22,7 @@ export default function ChangePassword() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.newPassword || !formData.confirmPassword) {
+    if (!formData.currentPassword || !formData.newPassword || !formData.confirmPassword) {
       toast({
         title: "Validation Error",
         description: "Please fill in all fields",
@@ -52,6 +52,19 @@ export default function ChangePassword() {
     setIsLoading(true);
 
     try {
+      // First verify the current password
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user?.email) throw new Error('User not found');
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: formData.currentPassword,
+      });
+
+      if (signInError) {
+        throw new Error('Current password is incorrect');
+      }
+
       // Update password using Supabase Auth
       const { error } = await supabase.auth.updateUser({
         password: formData.newPassword
@@ -121,6 +134,20 @@ export default function ChangePassword() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Current Password */}
+              <div className="space-y-2">
+                <Label htmlFor="currentPassword">Current Password *</Label>
+                <Input
+                  id="currentPassword"
+                  type="password"
+                  value={formData.currentPassword}
+                  onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
+                  placeholder="Enter your current password"
+                  disabled={isLoading}
+                  required
+                />
+              </div>
+
               {/* New Password */}
               <div className="space-y-2">
                 <Label htmlFor="newPassword">New Password *</Label>
