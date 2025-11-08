@@ -10,7 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Loader2, UserPlus, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-type UserRole = 'university_admin' | 'inspector';
+type UserRole = 'manager' | 'university_admin' | 'inspector';
 
 interface University {
   id: string;
@@ -152,7 +152,7 @@ export default function UserManagement() {
         <div>
           <h2 className="text-3xl font-bold tracking-tight">User Management</h2>
           <p className="text-muted-foreground">
-            Create accounts for University Admins and Inspectors
+            Create accounts for Managers, University Admins, and Inspectors
           </p>
         </div>
 
@@ -226,6 +226,7 @@ export default function UserManagement() {
                     <SelectValue placeholder="Select a role" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="manager">Manager</SelectItem>
                     <SelectItem value="university_admin">University Admin</SelectItem>
                     <SelectItem value="inspector">NxtWave Inspector</SelectItem>
                   </SelectContent>
