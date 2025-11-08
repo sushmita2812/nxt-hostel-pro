@@ -93,7 +93,6 @@ export default function ChangePassword() {
       }, 1500);
 
     } catch (error: any) {
-      console.error('Password change error:', error);
       toast({
         title: "Error",
         description: error.message || 'Failed to change password',
