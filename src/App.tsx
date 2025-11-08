@@ -12,6 +12,7 @@ import UserManagement from "./pages/admin/UserManagement";
 import ManagerDashboard from "./pages/manager/ManagerDashboard";
 import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
+import ChangePassword from "./pages/ChangePassword";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -72,6 +73,16 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['inspector']}>
                   <InspectorDashboard />
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* Change Password - Available to all authenticated users */}
+            <Route
+              path="/change-password"
+              element={
+                <ProtectedRoute>
+                  <ChangePassword />
                 </ProtectedRoute>
               }
             />

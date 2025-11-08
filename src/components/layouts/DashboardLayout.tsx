@@ -1,8 +1,8 @@
 import { ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import { Building2, LogOut, Menu } from 'lucide-react';
-import { useState } from 'react';
+import { Building2, LogOut, KeyRound } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -11,7 +11,7 @@ interface DashboardLayoutProps {
 
 export function DashboardLayout({ children, title }: DashboardLayoutProps) {
   const { user, signOut } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-background">
@@ -28,11 +28,20 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
             </div>
           </div>
           
-          <div className="flex items-center gap-4">
-            <div className="hidden md:block text-right">
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block text-right mr-2">
               <p className="text-sm font-medium">{user?.email}</p>
               <p className="text-xs text-muted-foreground capitalize">{title}</p>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/change-password')}
+              className="gap-2"
+            >
+              <KeyRound className="h-4 w-4" />
+              <span className="hidden md:inline">Change Password</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
