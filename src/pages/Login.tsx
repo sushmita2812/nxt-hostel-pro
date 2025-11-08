@@ -35,19 +35,32 @@ export default function Login() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
-    const { error } = await signIn(email, password);
-
-    if (error) {
+    
+    if (!email || !password) {
       toast({
-        title: 'Login Failed',
-        description: error.message,
+        title: 'Validation Error',
+        description: 'Please enter both email and password',
         variant: 'destructive',
       });
+      return;
     }
+    
+    setLoading(true);
+    console.log('📝 Login attempt for:', email);
 
-    setLoading(false);
+    const { error } = await signIn(email.trim(), password);
+
+    if (error) {
+      console.error('Login failed:', error);
+      toast({
+        title: 'Login Failed',
+        description: error.message || 'Invalid email or password',
+        variant: 'destructive',
+      });
+      setLoading(false);
+    } else {
+      console.log('✅ Login successful, navigation will happen via useEffect');
+    }
   };
 
   return (
