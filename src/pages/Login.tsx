@@ -50,20 +50,16 @@ export default function Login() {
     }
     
     setLoading(true);
-    console.log('📝 Login attempt for:', email);
 
     const { error } = await signIn(email.trim(), password);
 
     if (error) {
-      console.error('Login failed:', error);
       toast({
         title: 'Login Failed',
         description: error.message || 'Invalid email or password',
         variant: 'destructive',
       });
       setLoading(false);
-    } else {
-      console.log('✅ Login successful, navigation will happen via useEffect');
     }
   };
 

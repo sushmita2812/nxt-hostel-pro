@@ -44,7 +44,6 @@ export default function UserManagement() {
       .order('name');
 
     if (error) {
-      console.error('Error fetching universities:', error);
       toast({
         title: "Error",
         description: "Failed to load universities",
@@ -79,8 +78,6 @@ export default function UserManagement() {
     setIsLoading(true);
 
     try {
-      console.log('Creating user account:', formData.email);
-
       // Get current session token
       const { data: { session } } = await supabase.auth.getSession();
       
@@ -110,8 +107,6 @@ export default function UserManagement() {
         throw new Error(result.error || 'Failed to create user');
       }
 
-      console.log('User created successfully:', result);
-
       toast({
         title: "Success!",
         description: `User account created for ${formData.email}`,
@@ -127,7 +122,6 @@ export default function UserManagement() {
       });
 
     } catch (error: any) {
-      console.error('User creation error:', error);
       toast({
         title: "Error",
         description: error.message || 'Failed to create user',
