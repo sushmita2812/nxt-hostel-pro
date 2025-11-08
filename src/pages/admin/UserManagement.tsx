@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, UserPlus, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 
 type UserRole = 'manager' | 'university_admin' | 'inspector';
 
@@ -20,6 +21,7 @@ interface University {
 export default function UserManagement() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { userRole } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [universities, setUniversities] = useState<University[]>([]);
   const [formData, setFormData] = useState({
@@ -226,7 +228,9 @@ export default function UserManagement() {
                     <SelectValue placeholder="Select a role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="manager">Manager</SelectItem>
+                    {userRole === 'super_admin' && (
+                      <SelectItem value="manager">Manager</SelectItem>
+                    )}
                     <SelectItem value="university_admin">University Admin</SelectItem>
                     <SelectItem value="inspector">NxtWave Inspector</SelectItem>
                   </SelectContent>

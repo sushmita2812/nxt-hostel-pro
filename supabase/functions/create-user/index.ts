@@ -53,10 +53,10 @@ serve(async (req) => {
       )
     }
 
-    // Managers cannot create super_admins
-    if (roleCheck.role === 'manager' && role === 'super_admin') {
+    // Managers cannot create super_admins or other managers
+    if (roleCheck.role === 'manager' && (role === 'super_admin' || role === 'manager')) {
       return new Response(
-        JSON.stringify({ error: 'Forbidden: Managers cannot create super admin accounts' }),
+        JSON.stringify({ error: 'Forbidden: Managers cannot create super admin or manager accounts' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
