@@ -24,7 +24,7 @@ serve(async (req) => {
       }
     })
 
-    // Verify the requesting user is a super admin
+    // Verify the requesting user is a super admin or manager
     const authHeader = req.headers.get('Authorization')!
     const token = authHeader.replace('Bearer ', '')
     const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token)
@@ -36,22 +36,30 @@ serve(async (req) => {
       )
     }
 
-    // Check if user is super admin
+    // Get request body
+    const { email, password, fullName, role, universityId } = await req.json()
+
+    // Check if user is super admin or manager
     const { data: roleCheck } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', user.id)
       .single()
 
-    if (!roleCheck || roleCheck.role !== 'super_admin') {
+    if (!roleCheck || (roleCheck.role !== 'super_admin' && roleCheck.role !== 'manager')) {
       return new Response(
-        JSON.stringify({ error: 'Forbidden: Only super admins can create users' }),
+        JSON.stringify({ error: 'Forbidden: Only super admins and managers can create users' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    // Get request body
-    const { email, password, fullName, role, universityId } = await req.json()
+    // Managers cannot create super_admins
+    if (roleCheck.role === 'manager' && role === 'super_admin') {
+      return new Response(
+        JSON.stringify({ error: 'Forbidden: Managers cannot create super admin accounts' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     // Validate input
     if (!email || !password || !fullName || !role) {

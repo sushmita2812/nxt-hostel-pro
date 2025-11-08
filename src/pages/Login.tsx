@@ -23,6 +23,9 @@ export default function Login() {
         case 'super_admin':
           navigate('/admin/dashboard', { replace: true });
           break;
+        case 'manager':
+          navigate('/manager/dashboard', { replace: true });
+          break;
         case 'university_admin':
           navigate('/university/dashboard', { replace: true });
           break;

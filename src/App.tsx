@@ -9,6 +9,7 @@ import Login from "./pages/Login";
 import Unauthorized from "./pages/Unauthorized";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import UserManagement from "./pages/admin/UserManagement";
+import ManagerDashboard from "./pages/manager/ManagerDashboard";
 import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
 import NotFound from "./pages/NotFound";
@@ -39,8 +40,18 @@ const App = () => (
             <Route
               path="/admin/users"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <UserManagement />
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* Manager Routes */}
+            <Route
+              path="/manager/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['manager']}>
+                  <ManagerDashboard />
                 </ProtectedRoute>
               }
             />

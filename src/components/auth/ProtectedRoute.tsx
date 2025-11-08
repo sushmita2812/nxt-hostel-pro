@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Loader2 } from 'lucide-react';
 
-type UserRole = 'super_admin' | 'university_admin' | 'inspector';
+type UserRole = 'super_admin' | 'manager' | 'university_admin' | 'inspector';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;

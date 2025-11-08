@@ -3,7 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 
-type UserRole = 'super_admin' | 'university_admin' | 'inspector';
+type UserRole = 'super_admin' | 'manager' | 'university_admin' | 'inspector';
 
 interface AuthContextType {
   user: User | null;
