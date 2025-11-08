@@ -8,6 +8,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import Login from "./pages/Login";
 import Unauthorized from "./pages/Unauthorized";
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import UserManagement from "./pages/admin/UserManagement";
 import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
 import NotFound from "./pages/NotFound";
@@ -32,6 +33,14 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['super_admin']}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <UserManagement />
                 </ProtectedRoute>
               }
             />

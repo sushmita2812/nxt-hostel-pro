@@ -1,17 +1,27 @@
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Building2, CheckCircle2, AlertCircle, XCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Building2, CheckCircle2, AlertCircle, XCircle, UserPlus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export default function AdminDashboard() {
+  const navigate = useNavigate();
+
   return (
     <DashboardLayout title="Super Admin">
       <div className="space-y-6">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Network Overview</h2>
-          <p className="text-muted-foreground">
-            Complete visibility across all 16 university partnerships
-          </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Network Overview</h2>
+            <p className="text-muted-foreground">
+              Complete visibility across all 16 university partnerships
+            </p>
+          </div>
+          <Button onClick={() => navigate('/admin/users')} className="gap-2">
+            <UserPlus className="h-4 w-4" />
+            Manage Users
+          </Button>
         </div>
 
         {/* Key Metrics */}
