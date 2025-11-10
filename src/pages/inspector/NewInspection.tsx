@@ -111,17 +111,17 @@ export default function NewInspection() {
         .insert({
           inspector_id: user?.id,
           room_id: roomId,
-          status: 'in_progress' as any,
+          status: 'draft',
           manual_checklist: [],
           ai_analysis: {}
-        } as any)
+        })
         .select()
         .single();
 
       if (inspError) throw inspError;
 
       toast.success('Inspection started!');
-      navigate(`/inspector/inspect/${inspection.id}`);
+      navigate(`/inspector/inspection/${inspection.id}/session`);
     } catch (error: any) {
       console.error('Error creating inspection:', error);
       toast.error('Failed to start inspection');
