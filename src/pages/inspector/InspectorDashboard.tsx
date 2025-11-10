@@ -476,12 +476,23 @@ export default function InspectorDashboard() {
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <button
-                            onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm transition-colors"
-                          >
-                            View Details
-                          </button>
+                          <div className="flex gap-2">
+                            {(inspection.status === 'draft' || inspection.status === 'in_progress') ? (
+                              <button
+                                onClick={() => navigate(`/inspector/inspection/${inspection.id}/session`)}
+                                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
+                              >
+                                ▶️ Resume
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
+                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm transition-colors"
+                              >
+                                View Details
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
