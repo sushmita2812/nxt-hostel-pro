@@ -329,10 +329,12 @@ export default function NewInspection() {
                     <span className="text-gray-600">Hostel:</span>
                     <span className="font-bold text-gray-900">{formData.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Price/Year:</span>
-                    <span className="font-bold text-gray-900">₹{getRoomPrice()?.toLocaleString('en-IN')}</span>
-                  </div>
+                  {formData.floor && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Floor:</span>
+                      <span className="font-bold text-gray-900">{formData.floor}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
