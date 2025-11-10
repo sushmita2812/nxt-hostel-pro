@@ -43,21 +43,6 @@ export default function NewInspection() {
     return `${formData.sharing}-Sharing ${formData.hasAC ? 'AC' : 'Non-AC'}`;
   };
 
-  const getRoomPrice = () => {
-    if (!formData.sharing || formData.hasAC === null) return null;
-    const prices: { [key: string]: number } = {
-      '1-true': 100000,
-      '1-false': 75000,
-      '2-true': 80000,
-      '2-false': 60000,
-      '3-true': 60000,
-      '3-false': 45000,
-      '4-true': 50000,
-      '4-false': 35000
-    };
-    return prices[`${formData.sharing}-${formData.hasAC}`];
-  };
-
   const isFormComplete = () => {
     return formData.universityId && 
            formData.roomNumber && 
@@ -109,7 +94,7 @@ export default function NewInspection() {
             room_type: roomType as any,
             floor: formData.floor ? parseInt(formData.floor) : 1,
             capacity: formData.sharing || 1,
-            price_per_semester: (getRoomPrice() || 0) / 2,
+            price_per_semester: 0,
             has_ac: formData.hasAC || false,
             current_status: 'pending'
           })
@@ -126,10 +111,10 @@ export default function NewInspection() {
         .insert({
           inspector_id: user?.id,
           room_id: roomId,
-          status: 'draft',
+          status: 'in_progress' as any,
           manual_checklist: [],
           ai_analysis: {}
-        })
+        } as any)
         .select()
         .single();
 

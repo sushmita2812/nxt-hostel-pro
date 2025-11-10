@@ -41,7 +41,6 @@ export default function InspectorDashboard() {
             floor,
             capacity,
             has_ac,
-            price_per_semester,
             room_type,
             universities!inner (
               id,
@@ -74,7 +73,6 @@ export default function InspectorDashboard() {
           room_number: insp.rooms?.room_number,
           floor_number: insp.rooms?.floor,
           room_type: insp.rooms?.room_type,
-          price_per_year: insp.rooms?.price_per_semester,
           university_name: insp.rooms?.universities?.name,
           university_id: insp.rooms?.universities?.id,
           critical_issues_count: criticalCount,
@@ -124,6 +122,8 @@ export default function InspectorDashboard() {
     if (filter === 'ready') return insp.overall_score >= 90;
     return true;
   });
+
+  const inProgressCount = inspections.filter(i => i.status === 'in_progress' || (i.status === 'pending' && i.manual_checklist)).length;
 
   const totalInspections = filteredInspections.length;
   const totalPages = Math.ceil(totalInspections / itemsPerPage);
@@ -357,6 +357,35 @@ export default function InspectorDashboard() {
             </button>
           </div>
         </div>
+        
+        {/* In Progress Inspections */}
+        {inProgressCount > 0 && (
+          <div className="mb-6 bg-yellow-50 border-2 border-yellow-300 rounded-xl p-6">
+            <h3 className="text-lg font-bold text-yellow-900 mb-4">⚠️ Resume In-Progress Inspections ({inProgressCount})</h3>
+            <div className="space-y-3">
+              {inspections
+                .filter(i => i.status === 'in_progress' || (i.status === 'pending' && i.manual_checklist))
+                .slice(0, 3)
+                .map(inspection => (
+                  <div key={inspection.id} className="bg-white rounded-lg p-4 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-gray-900">Room {inspection.room_number}</div>
+                      <div className="text-sm text-gray-600">{inspection.university_name}</div>
+                      {inspection.overall_score && (
+                        <div className="text-xs text-gray-500 mt-1">{inspection.overall_score}% completed</div>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => navigate(`/inspector/inspection/${inspection.id}/session`)}
+                      className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-all"
+                    >
+                      ▶️ Resume
+                    </button>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
         
         {/* INSPECTIONS TABLE */}
         <div className="bg-white rounded-xl shadow-lg overflow-hidden">

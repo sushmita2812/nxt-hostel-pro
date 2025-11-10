@@ -29,7 +29,6 @@ export default function InspectionReport() {
             floor,
             capacity,
             has_ac,
-            price_per_semester,
             universities (name, location)
           )
         `)

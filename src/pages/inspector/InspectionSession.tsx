@@ -60,37 +60,67 @@ export default function InspectionSession() {
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
       const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = false;
-      recognitionRef.current.interimResults = false;
+      recognitionRef.current.continuous = true;
+      recognitionRef.current.interimResults = true;
+      recognitionRef.current.lang = 'en-IN';
 
       recognitionRef.current.onresult = async (event: any) => {
-        const speechResult = event.results[0][0].transcript;
-        setTranscript(speechResult);
-        setIsListening(false);
+        const last = event.results.length - 1;
+        const speechResult = event.results[last][0].transcript;
         
-        // Process with mock AI
-        await processSpeech(speechResult);
+        if (event.results[last].isFinal) {
+          setTranscript(speechResult);
+          console.log('Final transcript:', speechResult);
+          
+          // Process with mock AI
+          await processSpeech(speechResult);
+        } else {
+          setTranscript(speechResult + '...');
+        }
       };
 
       recognitionRef.current.onerror = (event: any) => {
         console.error('Speech recognition error:', event.error);
+        if (event.error === 'no-speech') {
+          toast.error('No speech detected. Please try again.');
+        } else if (event.error === 'not-allowed') {
+          toast.error('Microphone access denied. Please allow microphone access.');
+        } else {
+          toast.error('Voice recognition error: ' + event.error);
+        }
         setIsListening(false);
-        toast.error('Voice recognition error. Please try again.');
       };
 
       recognitionRef.current.onend = () => {
-        setIsListening(false);
+        console.log('Speech recognition ended');
+        if (isListening) {
+          console.log('Restarting recognition...');
+          recognitionRef.current?.start();
+        }
+      };
+
+      recognitionRef.current.onstart = () => {
+        console.log('Speech recognition started');
       };
     } else {
       toast.error('Speech recognition not supported in this browser');
     }
   };
 
-  const startListening = () => {
-    if (recognitionRef.current) {
-      setTranscript('');
-      setIsListening(true);
-      recognitionRef.current.start();
+  const startListening = async () => {
+    try {
+      // Request microphone permission first
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+      
+      if (recognitionRef.current) {
+        setTranscript('');
+        setIsListening(true);
+        recognitionRef.current.start();
+        toast.success('Listening... Speak now!');
+      }
+    } catch (error) {
+      console.error('Microphone access error:', error);
+      toast.error('Please allow microphone access to use voice commands');
     }
   };
 
@@ -174,6 +204,20 @@ export default function InspectionSession() {
     } else {
       // Inspection complete
       completeInspection();
+    }
+  };
+
+  const saveProgress = async () => {
+    try {
+      await supabase
+        .from('inspections')
+        .update({
+          manual_checklist: JSON.parse(JSON.stringify(checklist)),
+          overall_score: Math.round((checklist.filter(i => i.status === 'pass').length / checklist.length) * 100)
+        })
+        .eq('id', inspectionId);
+    } catch (error) {
+      console.error('Error saving progress:', error);
     }
   };
 
@@ -316,10 +360,14 @@ export default function InspectionSession() {
               <p className="text-sm text-gray-600">{inspection.rooms?.universities?.name}</p>
             </div>
             <button
-              onClick={() => navigate('/inspector/dashboard')}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold"
+              onClick={async () => {
+                await saveProgress();
+                toast.success('Progress saved! You can resume later.');
+                navigate('/inspector/dashboard');
+              }}
+              className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 font-semibold"
             >
-              Exit Inspection
+              💾 Save & Exit
             </button>
           </div>
           

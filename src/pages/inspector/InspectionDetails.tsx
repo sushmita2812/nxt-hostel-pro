@@ -30,7 +30,6 @@ export default function InspectionDetails() {
             floor,
             capacity,
             has_ac,
-            price_per_semester,
             universities (name, location)
           )
         `)
@@ -155,10 +154,6 @@ export default function InspectionDetails() {
             <div>
               <div className="text-sm text-gray-500 uppercase font-semibold mb-1">AC</div>
               <div className="text-2xl font-bold text-gray-900">{inspection.rooms?.has_ac ? '✅ Yes' : '❌ No'}</div>
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 uppercase font-semibold mb-1">Price/Semester</div>
-              <div className="text-2xl font-bold text-gray-900">₹{inspection.rooms?.price_per_semester?.toLocaleString('en-IN')}</div>
             </div>
             <div>
               <div className="text-sm text-gray-500 uppercase font-semibold mb-1">Status</div>
