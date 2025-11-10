@@ -10,21 +10,19 @@ export default function NewInspection() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [universities, setUniversities] = useState<any[]>([]);
-  const [rooms, setRooms] = useState<any[]>([]);
-  const [selectedUniversity, setSelectedUniversity] = useState('');
-  const [selectedRoom, setSelectedRoom] = useState('');
+  const [formData, setFormData] = useState({
+    universityId: '',
+    roomNumber: '',
+    block: '',
+    floor: '',
+    sharing: null as number | null,
+    hasAC: null as boolean | null,
+    hostelType: ''
+  });
 
   useEffect(() => {
     fetchUniversities();
   }, []);
-
-  useEffect(() => {
-    if (selectedUniversity) {
-      fetchRooms(selectedUniversity);
-    } else {
-      setRooms([]);
-    }
-  }, [selectedUniversity]);
 
   const fetchUniversities = async () => {
     const { data, error } = await supabase
@@ -40,36 +38,94 @@ export default function NewInspection() {
     setUniversities(data || []);
   };
 
-  const fetchRooms = async (universityId: string) => {
-    const { data, error } = await supabase
-      .from('rooms')
-      .select('*, room_types(name)')
-      .eq('university_id', universityId)
-      .order('room_number');
-    
-    if (error) {
-      toast.error('Failed to load rooms');
-      return;
-    }
-    
-    setRooms(data || []);
+  const getRoomType = () => {
+    if (!formData.sharing || formData.hasAC === null) return null;
+    return `${formData.sharing}-Sharing ${formData.hasAC ? 'AC' : 'Non-AC'}`;
+  };
+
+  const getRoomPrice = () => {
+    if (!formData.sharing || formData.hasAC === null) return null;
+    const prices: { [key: string]: number } = {
+      '1-true': 100000,
+      '1-false': 75000,
+      '2-true': 80000,
+      '2-false': 60000,
+      '3-true': 60000,
+      '3-false': 45000,
+      '4-true': 50000,
+      '4-false': 35000
+    };
+    return prices[`${formData.sharing}-${formData.hasAC}`];
+  };
+
+  const isFormComplete = () => {
+    return formData.universityId && 
+           formData.roomNumber && 
+           formData.sharing !== null && 
+           formData.hasAC !== null && 
+           formData.hostelType;
   };
 
   const handleStartInspection = async () => {
-    if (!selectedRoom) {
-      toast.error('Please select a room');
+    if (!isFormComplete()) {
+      toast.error('Please fill all required fields');
       return;
     }
 
     setLoading(true);
     
     try {
-      // Create new inspection
-      const { data: inspection, error } = await supabase
+      // Check if room exists
+      const { data: existingRoom } = await supabase
+        .from('rooms')
+        .select('id')
+        .eq('university_id', formData.universityId)
+        .eq('room_number', formData.roomNumber)
+        .single();
+
+      let roomId = existingRoom?.id;
+
+      if (!roomId) {
+        // Create new room with proper room_type format
+        const roomTypeMap: { [key: string]: string } = {
+          '1-true': '2_sharing_ac',
+          '1-false': '2_sharing_non_ac',
+          '2-true': '2_sharing_ac',
+          '2-false': '2_sharing_non_ac',
+          '3-true': '3_sharing_ac',
+          '3-false': '3_sharing_non_ac',
+          '4-true': '4_sharing_ac',
+          '4-false': '4_sharing_non_ac'
+        };
+        
+        const roomTypeKey = `${formData.sharing}-${formData.hasAC}`;
+        const roomType = roomTypeMap[roomTypeKey] || '2_sharing_non_ac';
+        
+        const { data: newRoom, error: roomError } = await supabase
+          .from('rooms')
+          .insert({
+            university_id: formData.universityId,
+            room_number: formData.roomNumber,
+            room_type: roomType as any,
+            floor: formData.floor ? parseInt(formData.floor) : 1,
+            capacity: formData.sharing || 1,
+            price_per_semester: (getRoomPrice() || 0) / 2,
+            has_ac: formData.hasAC || false,
+            current_status: 'pending'
+          })
+          .select('id')
+          .single();
+
+        if (roomError) throw roomError;
+        roomId = newRoom.id;
+      }
+
+      // Create inspection
+      const { data: inspection, error: inspError } = await supabase
         .from('inspections')
         .insert({
           inspector_id: user?.id,
-          room_id: selectedRoom,
+          room_id: roomId,
           status: 'draft',
           manual_checklist: [],
           ai_analysis: {}
@@ -77,7 +133,7 @@ export default function NewInspection() {
         .select()
         .single();
 
-      if (error) throw error;
+      if (inspError) throw inspError;
 
       toast.success('Inspection started!');
       navigate(`/inspector/inspect/${inspection.id}`);
@@ -88,8 +144,6 @@ export default function NewInspection() {
       setLoading(false);
     }
   };
-
-  const selectedRoomData = rooms.find(r => r.id === selectedRoom);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 py-8 px-4">
@@ -117,15 +171,13 @@ export default function NewInspection() {
             {/* University Selection */}
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-2">
-                1️⃣ Select University
+                Select University *
               </label>
               <select
-                value={selectedUniversity}
-                onChange={(e) => {
-                  setSelectedUniversity(e.target.value);
-                  setSelectedRoom('');
-                }}
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-600 focus:outline-none text-lg"
+                value={formData.universityId}
+                onChange={(e) => setFormData({...formData, universityId: e.target.value})}
+                required
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg"
               >
                 <option value="">-- Choose University --</option>
                 {universities.map(uni => (
@@ -136,55 +188,150 @@ export default function NewInspection() {
               </select>
             </div>
 
-            {/* Room Selection */}
-            {selectedUniversity && (
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">
-                  2️⃣ Select Room
-                </label>
-                <select
-                  value={selectedRoom}
-                  onChange={(e) => setSelectedRoom(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-600 focus:outline-none text-lg"
-                >
-                  <option value="">-- Choose Room --</option>
-                  {rooms.map(room => (
-                    <option key={room.id} value={room.id}>
-                      Room {room.room_number} - {room.room_types?.name || 'N/A'} - Floor {room.floor}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {/* Room Number */}
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2">
+                Room Number *
+              </label>
+              <input
+                type="text"
+                value={formData.roomNumber}
+                onChange={(e) => setFormData({...formData, roomNumber: e.target.value})}
+                placeholder="e.g., 401, A-301, B-205"
+                required
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-lg"
+              />
+            </div>
 
-            {/* Room Preview Card */}
-            {selectedRoomData && (
+            {/* Block & Floor */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">Block (Optional)</label>
+                <input
+                  type="text"
+                  value={formData.block}
+                  onChange={(e) => setFormData({...formData, block: e.target.value})}
+                  placeholder="e.g., A, B"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">Floor (Optional)</label>
+                <input
+                  type="number"
+                  value={formData.floor}
+                  onChange={(e) => setFormData({...formData, floor: e.target.value})}
+                  placeholder="e.g., 1, 2"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-lg"
+                />
+              </div>
+            </div>
+
+            {/* Sharing Type */}
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-3">
+                Number of Sharing *
+              </label>
+              <div className="grid grid-cols-4 gap-3">
+                {[1, 2, 3, 4].map(num => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setFormData({...formData, sharing: num})}
+                    className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                      formData.sharing === num
+                        ? 'bg-blue-600 text-white shadow-lg scale-105'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {num}-Sharing
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* AC Type */}
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-3">
+                Air Conditioning *
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData({...formData, hasAC: true})}
+                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                    formData.hasAC === true
+                      ? 'bg-blue-600 text-white shadow-lg scale-105'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  ❄️ AC Room
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({...formData, hasAC: false})}
+                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                    formData.hasAC === false
+                      ? 'bg-blue-600 text-white shadow-lg scale-105'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  🌀 Non-AC
+                </button>
+              </div>
+            </div>
+
+            {/* Hostel Type */}
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-3">
+                Hostel Type *
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData({...formData, hostelType: 'boys'})}
+                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                    formData.hostelType === 'boys'
+                      ? 'bg-blue-600 text-white shadow-lg scale-105'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  👨 Boys Hostel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({...formData, hostelType: 'girls'})}
+                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                    formData.hostelType === 'girls'
+                      ? 'bg-blue-600 text-white shadow-lg scale-105'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  👩 Girls Hostel
+                </button>
+              </div>
+            </div>
+
+            {/* Room Info Card */}
+            {isFormComplete() && (
               <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4">📋 Room Details</h3>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
+                <h3 className="font-bold text-gray-900 mb-3">📋 Room Configuration Preview</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
                     <span className="text-gray-600">Room Number:</span>
-                    <p className="font-bold text-gray-900">{selectedRoomData.room_number}</p>
+                    <span className="font-bold text-gray-900">{formData.roomNumber}</span>
                   </div>
-                  <div>
+                  <div className="flex justify-between">
                     <span className="text-gray-600">Type:</span>
-                    <p className="font-bold text-gray-900">{selectedRoomData.room_types?.name || 'N/A'}</p>
+                    <span className="font-bold text-gray-900">{getRoomType()}</span>
                   </div>
-                  <div>
-                    <span className="text-gray-600">Floor:</span>
-                    <p className="font-bold text-gray-900">{selectedRoomData.floor}</p>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Hostel:</span>
+                    <span className="font-bold text-gray-900">{formData.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</span>
                   </div>
-                  <div>
-                    <span className="text-gray-600">Capacity:</span>
-                    <p className="font-bold text-gray-900">{selectedRoomData.capacity} students</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-600">AC:</span>
-                    <p className="font-bold text-gray-900">{selectedRoomData.has_ac ? '✅ Yes' : '❌ No'}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-600">Price/Semester:</span>
-                    <p className="font-bold text-gray-900">₹{selectedRoomData.price_per_semester?.toLocaleString('en-IN')}</p>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Price/Year:</span>
+                    <span className="font-bold text-gray-900">₹{getRoomPrice()?.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>
@@ -193,7 +340,7 @@ export default function NewInspection() {
             {/* Start Button */}
             <Button
               onClick={handleStartInspection}
-              disabled={!selectedRoom || loading}
+              disabled={!isFormComplete() || loading}
               className="w-full py-6 text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-xl disabled:opacity-50"
             >
               {loading ? (
