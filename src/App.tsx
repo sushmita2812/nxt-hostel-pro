@@ -14,6 +14,10 @@ import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
 import ChangePassword from "./pages/ChangePassword";
 import NotFound from "./pages/NotFound";
+import NewInspection from "./pages/inspector/NewInspection";
+import InspectionSession from "./pages/inspector/InspectionSession";
+import InspectionReport from "./pages/inspector/InspectionReport";
+import InspectionDetails from "./pages/inspector/InspectionDetails";
 
 const queryClient = new QueryClient();
 
@@ -73,6 +77,38 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['inspector']}>
                   <InspectorDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inspector/inspect/new"
+              element={
+                <ProtectedRoute allowedRoles={['inspector']}>
+                  <NewInspection />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inspector/inspect/:inspectionId"
+              element={
+                <ProtectedRoute allowedRoles={['inspector']}>
+                  <InspectionSession />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inspector/inspection/:inspectionId/report"
+              element={
+                <ProtectedRoute allowedRoles={['inspector']}>
+                  <InspectionReport />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inspector/inspection/:inspectionId"
+              element={
+                <ProtectedRoute allowedRoles={['inspector']}>
+                  <InspectionDetails />
                 </ProtectedRoute>
               }
             />
