@@ -71,7 +71,7 @@ export default function Login() {
             <Building2 className="h-8 w-8 text-primary-foreground" />
           </div>
           <div>
-            <CardTitle className="text-2xl font-bold">NxtWave Hostel Inspection</CardTitle>
+            <CardTitle className="text-2xl font-bold">NxtHostel</CardTitle>
             <CardDescription className="mt-2">
               Enterprise-grade hostel verification system
             </CardDescription>
