@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { DEFAULT_CHECKLIST, mockClaudeAPI, ChecklistItem } from '@/config/ai.config';
+import { AudioRecorder } from '@/utils/audioRecorder';
 
 export default function InspectionSession() {
   const { inspectionId } = useParams();
@@ -16,14 +17,14 @@ export default function InspectionSession() {
   const [transcript, setTranscript] = useState('');
   const [issues, setIssues] = useState<any[]>([]);
   const [mediaFiles, setMediaFiles] = useState<any[]>([]);
-  const recognitionRef = useRef<any>(null);
+  const audioRecorderRef = useRef<AudioRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (inspectionId) {
       fetchInspection();
     }
-    initSpeechRecognition();
+    audioRecorderRef.current = new AudioRecorder();
   }, [inspectionId]);
 
   useEffect(() => {
@@ -56,77 +57,57 @@ export default function InspectionSession() {
     setInspection(data);
   };
 
-  const initSpeechRecognition = () => {
-    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-      recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = true;
-      recognitionRef.current.interimResults = true;
-      recognitionRef.current.lang = 'en-IN';
-
-      recognitionRef.current.onresult = async (event: any) => {
-        const last = event.results.length - 1;
-        const speechResult = event.results[last][0].transcript;
-        
-        if (event.results[last].isFinal) {
-          setTranscript(speechResult);
-          console.log('Final transcript:', speechResult);
-          
-          // Process with mock AI
-          await processSpeech(speechResult);
-        } else {
-          setTranscript(speechResult + '...');
-        }
-      };
-
-      recognitionRef.current.onerror = (event: any) => {
-        console.error('Speech recognition error:', event.error);
-        if (event.error === 'no-speech') {
-          toast.error('No speech detected. Please try again.');
-        } else if (event.error === 'not-allowed') {
-          toast.error('Microphone access denied. Please allow microphone access.');
-        } else {
-          toast.error('Voice recognition error: ' + event.error);
-        }
-        setIsListening(false);
-      };
-
-      recognitionRef.current.onend = () => {
-        console.log('Speech recognition ended');
-        if (isListening) {
-          console.log('Restarting recognition...');
-          recognitionRef.current?.start();
-        }
-      };
-
-      recognitionRef.current.onstart = () => {
-        console.log('Speech recognition started');
-      };
-    } else {
-      toast.error('Speech recognition not supported in this browser');
-    }
-  };
 
   const startListening = async () => {
     try {
-      // Request microphone permission first
-      await navigator.mediaDevices.getUserMedia({ audio: true });
-      
-      if (recognitionRef.current) {
-        setTranscript('');
-        setIsListening(true);
-        recognitionRef.current.start();
-        toast.success('Listening... Speak now!');
+      if (!audioRecorderRef.current) {
+        audioRecorderRef.current = new AudioRecorder();
       }
+      
+      setTranscript('Listening...');
+      setIsListening(true);
+      await audioRecorderRef.current.start();
+      toast.success('Recording... Speak now!');
     } catch (error) {
       console.error('Microphone access error:', error);
       toast.error('Please allow microphone access to use voice commands');
+      setIsListening(false);
     }
   };
 
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
+  const stopListening = async () => {
+    try {
+      if (audioRecorderRef.current && audioRecorderRef.current.isRecording()) {
+        setTranscript('Processing...');
+        const audioData = await audioRecorderRef.current.stop();
+        
+        // Send audio to Gemini for transcription
+        const { data, error } = await supabase.functions.invoke('speech-to-text', {
+          body: { audioData }
+        });
+        
+        if (error) {
+          console.error('Transcription error:', error);
+          toast.error('Failed to transcribe audio');
+          setTranscript('');
+          setIsListening(false);
+          return;
+        }
+        
+        const transcribedText = data.text;
+        console.log('Transcribed text:', transcribedText);
+        setTranscript(transcribedText);
+        
+        if (transcribedText) {
+          await processSpeech(transcribedText);
+        } else {
+          toast.error('No speech detected. Please try again.');
+        }
+      }
+      setIsListening(false);
+    } catch (error) {
+      console.error('Error stopping recording:', error);
+      toast.error('Error processing audio');
       setIsListening(false);
     }
   };
@@ -422,7 +403,7 @@ export default function InspectionSession() {
                   : 'bg-blue-600 hover:bg-blue-700 text-white'
               }`}
             >
-              {isListening ? '🎤 Listening...' : '🎤 Tap to Speak'}
+              {isListening ? '⏹️ Stop Recording' : '🎤 Tap to Speak'}
             </button>
 
             <button
