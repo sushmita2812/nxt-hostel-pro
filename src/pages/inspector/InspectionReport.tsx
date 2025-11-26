@@ -596,7 +596,7 @@ export default function InspectionReport() {
             variant="outline"
             className="px-6"
           >
-            View Full Details
+            View Less
           </Button>
           <Button
             onClick={() => navigate('/inspector/inspect/new')}
