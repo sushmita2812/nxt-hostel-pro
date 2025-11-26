@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
+import { RoomCountModifier } from './RoomCountModifier';
 import { AudioRecorder } from '@/utils/audioRecorder';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -33,9 +34,18 @@ interface InspectionChatViewProps {
     university: string;
     floor: number;
   };
+  totalRoomsTarget: number;
+  maxRooms: number;
+  onRoomCountChange: (count: number) => void;
 }
 
-export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatViewProps) {
+export function InspectionChatView({ 
+  inspectionId, 
+  roomInfo, 
+  totalRoomsTarget, 
+  maxRooms,
+  onRoomCountChange 
+}: InspectionChatViewProps) {
   const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -339,8 +349,12 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
       if (error) throw error;
 
       // Update inspection with report
-      const overallScore = data?.report?.summary?.overallScore || 
+      // Calculate average score based on total rooms target
+      const rawScore = data?.report?.summary?.overallScore || 
         Math.max(0, 100 - (issues.length * 10));
+      
+      // Average the score across the number of rooms assigned
+      const overallScore = Math.round(rawScore / totalRoomsTarget);
 
       // Serialize messages for JSON storage including media references
       const serializedMessages = messages.map(m => ({
@@ -352,12 +366,27 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
         mediaType: m.mediaType
       }));
 
+      // Get current ai_analysis to preserve other data
+      const { data: currentInspection } = await supabase
+        .from('inspections')
+        .select('ai_analysis')
+        .eq('id', inspectionId)
+        .single();
+      
+      const currentAnalysis = (currentInspection?.ai_analysis as Record<string, any>) || {};
+
       await supabase
         .from('inspections')
         .update({
           status: 'submitted',
           overall_score: overallScore,
-          ai_analysis: data?.report || {},
+          ai_analysis: {
+            ...currentAnalysis,
+            ...data?.report,
+            totalRoomsTarget,
+            averageScorePerRoom: rawScore,
+            calculatedAverageScore: overallScore
+          },
           manual_checklist: { chatHistory: serializedMessages },
           submitted_at: new Date().toISOString()
         })
@@ -407,6 +436,14 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
           </p>
         </div>
 
+        {/* Room Count Modifier */}
+        <RoomCountModifier
+          inspectionId={inspectionId}
+          currentCount={totalRoomsTarget}
+          maxRooms={maxRooms}
+          onCountChange={onRoomCountChange}
+        />
+
         {inspectionComplete && (
           <Button
             onClick={generateReport}
@@ -424,14 +461,21 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
       </div>
 
       {/* Progress bar */}
-      {issues.length > 0 && (
-        <div className="bg-muted px-4 py-2 text-xs flex items-center gap-2">
-          <span className="text-muted-foreground">Issues found:</span>
-          <span className="font-medium text-destructive">{issues.filter(i => i.severity === 'critical').length} Critical</span>
-          <span className="font-medium text-yellow-600">{issues.filter(i => i.severity === 'high').length} High</span>
-          <span className="font-medium text-blue-600">{issues.filter(i => i.severity === 'medium').length} Medium</span>
+      <div className="bg-muted px-4 py-2 text-xs flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground">Rooms assigned:</span>
+          <span className="font-bold text-primary">{totalRoomsTarget}</span>
+          <span className="text-muted-foreground">| Score will be averaged across {totalRoomsTarget} room{totalRoomsTarget !== 1 ? 's' : ''}</span>
         </div>
-      )}
+        {issues.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">Issues:</span>
+            <span className="font-medium text-destructive">{issues.filter(i => i.severity === 'critical').length} Critical</span>
+            <span className="font-medium text-yellow-600">{issues.filter(i => i.severity === 'high').length} High</span>
+            <span className="font-medium text-blue-600">{issues.filter(i => i.severity === 'medium').length} Medium</span>
+          </div>
+        )}
+      </div>
 
       {/* Chat messages */}
       <ScrollArea className="flex-1 p-4" ref={scrollRef}>

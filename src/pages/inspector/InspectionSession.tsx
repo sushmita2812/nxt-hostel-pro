@@ -10,6 +10,8 @@ export default function InspectionSession() {
   const navigate = useNavigate();
   const [inspection, setInspection] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [totalRoomsTarget, setTotalRoomsTarget] = useState(1);
+  const [maxRooms, setMaxRooms] = useState(100);
 
   useEffect(() => {
     if (inspectionId) {
@@ -27,7 +29,8 @@ export default function InspectionSession() {
             room_number,
             room_type,
             floor,
-            universities (name)
+            university_id,
+            universities (name, total_rooms)
           )
         `)
         .eq('id', inspectionId)
@@ -40,6 +43,17 @@ export default function InspectionSession() {
       }
 
       setInspection(data);
+      
+      // Extract total rooms target from ai_analysis
+      const aiAnalysis = data.ai_analysis as Record<string, any> | null;
+      if (aiAnalysis?.totalRoomsTarget) {
+        setTotalRoomsTarget(aiAnalysis.totalRoomsTarget);
+      }
+      
+      // Set max rooms from university
+      if (data.rooms?.universities?.total_rooms) {
+        setMaxRooms(data.rooms.universities.total_rooms);
+      }
     } catch (error) {
       console.error('Error fetching inspection:', error);
       toast.error('Failed to load inspection');
@@ -47,6 +61,10 @@ export default function InspectionSession() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRoomCountChange = (newCount: number) => {
+    setTotalRoomsTarget(newCount);
   };
 
   if (loading) {
@@ -81,6 +99,9 @@ export default function InspectionSession() {
     <InspectionChatView
       inspectionId={inspectionId!}
       roomInfo={roomInfo}
+      totalRoomsTarget={totalRoomsTarget}
+      maxRooms={maxRooms}
+      onRoomCountChange={handleRoomCountChange}
     />
   );
 }
