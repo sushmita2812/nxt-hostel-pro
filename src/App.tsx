@@ -18,6 +18,8 @@ import NewInspection from "./pages/inspector/NewInspection";
 import InspectionSession from "./pages/inspector/InspectionSession";
 import InspectionReport from "./pages/inspector/InspectionReport";
 import InspectionDetails from "./pages/inspector/InspectionDetails";
+import InspectionsList from "./pages/shared/InspectionsList";
+import ViewInspectionReport from "./pages/shared/ViewInspectionReport";
 
 const queryClient = new QueryClient();
 
@@ -60,6 +62,14 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/manager/inspections"
+              element={
+                <ProtectedRoute allowedRoles={['manager']}>
+                  <InspectionsList />
+                </ProtectedRoute>
+              }
+            />
             
             {/* University Admin Routes */}
             <Route
@@ -67,6 +77,34 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['university_admin']}>
                   <UniversityDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/university/inspections"
+              element={
+                <ProtectedRoute allowedRoles={['university_admin']}>
+                  <InspectionsList />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Admin Inspections Route */}
+            <Route
+              path="/admin/inspections"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <InspectionsList />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Shared Report View - accessible by all roles */}
+            <Route
+              path="/reports/inspection/:inspectionId"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin', 'manager', 'university_admin', 'inspector']}>
+                  <ViewInspectionReport />
                 </ProtectedRoute>
               }
             />
