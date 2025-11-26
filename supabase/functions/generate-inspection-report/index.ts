@@ -13,17 +13,31 @@ serve(async (req) => {
   try {
     const { chatHistory, roomInfo, issues, mediaFiles } = await req.json();
 
-    const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
-    if (!GEMINI_API_KEY) {
-      throw new Error('GEMINI_API_KEY not configured');
+    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+    if (!LOVABLE_API_KEY) {
+      throw new Error('LOVABLE_API_KEY not configured');
     }
 
-    console.log('Generating inspection report...');
+    console.log('Generating inspection report with Lovable AI...');
     console.log('Room:', roomInfo);
     console.log('Issues count:', issues?.length || 0);
     console.log('Media files count:', mediaFiles?.length || 0);
+    console.log('Chat messages count:', chatHistory?.length || 0);
 
-    const prompt = `You are an expert hostel inspection report generator. Based on the following inspection data, generate a comprehensive, professional inspection report.
+    // Build comprehensive prompt from chat history
+    const conversationSummary = chatHistory?.map((msg: any, idx: number) => 
+      `[${msg.role.toUpperCase()}${msg.hasMedia ? ' + ' + msg.mediaType : ''}]: ${msg.content}`
+    ).join('\n\n') || 'No conversation recorded';
+
+    const issuesSummary = issues?.map((issue: any, idx: number) => `
+Issue ${idx + 1}:
+- Title: ${issue.title}
+- Description: ${issue.description}
+- Severity: ${issue.severity}
+- Category: ${issue.category}
+`).join('\n') || 'No issues detected';
+
+    const prompt = `You are an expert hostel/dormitory inspection report generator. Generate a comprehensive, professional inspection report based on the complete inspection conversation and findings.
 
 ROOM INFORMATION:
 - Room Number: ${roomInfo?.roomNumber || 'Unknown'}
@@ -32,121 +46,164 @@ ROOM INFORMATION:
 - Floor: ${roomInfo?.floor || 'Unknown'}
 - Inspection Date: ${new Date().toLocaleDateString()}
 
-INSPECTION CHAT HISTORY:
-${chatHistory?.map((msg: any) => `${msg.role}: ${msg.content}`).join('\n') || 'No chat history'}
+COMPLETE INSPECTION CONVERSATION:
+${conversationSummary}
 
-ISSUES FOUND:
-${issues?.map((issue: any, idx: number) => `
-Issue ${idx + 1}:
-- Title: ${issue.title}
-- Description: ${issue.description}
-- Severity: ${issue.severity}
-- Category: ${issue.category}
-`).join('\n') || 'No issues found'}
+ISSUES IDENTIFIED DURING INSPECTION:
+${issuesSummary}
 
-MEDIA EVIDENCE:
-${mediaFiles?.length || 0} photos/videos captured during inspection
+MEDIA EVIDENCE CAPTURED:
+${mediaFiles?.length || 0} photos/videos were captured during this inspection
+${mediaFiles?.map((m: any, i: number) => `- ${i + 1}. ${m.type}: ${m.name || 'captured media'}`).join('\n') || ''}
 
-Please generate a detailed inspection report in the following JSON format:
+IMPORTANT: Analyze the ENTIRE conversation above thoroughly. Extract ALL issues, observations, and findings mentioned by the inspector, even if they weren't formally logged as issues. The conversation contains the ground truth of what was observed.
+
+Generate a detailed inspection report in this EXACT JSON format:
 {
   "summary": {
-    "overallScore": 0-100,
-    "status": "Pass/Needs Attention/Fail",
-    "totalIssues": number,
-    "criticalIssues": number,
-    "highIssues": number,
-    "mediumIssues": number,
-    "lowIssues": number
+    "overallScore": <0-100 score based on severity and number of issues>,
+    "status": "<Pass/Needs Attention/Fail>",
+    "totalIssues": <total number of all issues found>,
+    "criticalIssues": <count>,
+    "highIssues": <count>,
+    "mediumIssues": <count>,
+    "lowIssues": <count>
   },
-  "executiveSummary": "A brief paragraph summarizing the inspection findings",
+  "executiveSummary": "<2-3 paragraphs summarizing the key findings, overall condition, and immediate concerns>",
   "categoryScores": {
-    "flooring": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "walls": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "ceiling": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "windows": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "doors": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "electrical": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "plumbing": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "furniture": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "bathroom": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." },
-    "safety": { "score": 0-100, "status": "Good/Fair/Poor", "notes": "..." }
+    "flooring": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "walls": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "ceiling": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "windows": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "doors": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "electrical": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "plumbing": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "furniture": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "bathroom": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "safety": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" }
   },
   "detailedFindings": [
     {
-      "category": "Category name",
-      "item": "Specific item",
-      "status": "Pass/Fail",
-      "issue": "Issue description if any",
-      "severity": "critical/high/medium/low",
-      "recommendation": "Suggested action"
+      "category": "<Category name>",
+      "item": "<Specific item inspected>",
+      "status": "<Pass/Fail>",
+      "issue": "<Issue description if failed, null if passed>",
+      "severity": "<critical/high/medium/low or null if passed>",
+      "recommendation": "<Specific action to fix if failed>"
     }
   ],
   "recommendations": [
     {
-      "priority": "Immediate/Short-term/Long-term",
-      "action": "Recommended action",
-      "estimatedCost": "Cost estimate if applicable",
-      "timeframe": "When to address"
+      "priority": "<Immediate/Short-term/Long-term>",
+      "action": "<Specific recommended action>",
+      "estimatedCost": "<Cost estimate if applicable>",
+      "timeframe": "<When this should be addressed>"
     }
   ],
-  "conclusion": "Final remarks and overall assessment"
-}`;
+  "conclusion": "<Final assessment paragraph summarizing the room's readiness and key action items>"
+}
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [{
-            parts: [{ text: prompt }]
-          }],
-          generationConfig: {
-            temperature: 0.3,
+Be thorough and include EVERY observation from the conversation. Score appropriately based on the actual condition observed.`;
+
+    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'google/gemini-2.5-flash',
+        messages: [
+          {
+            role: 'system',
+            content: 'You are an expert hostel inspection report generator. Always respond with valid JSON only, no markdown formatting or code blocks.'
           },
-        }),
-      }
-    );
+          {
+            role: 'user',
+            content: prompt
+          }
+        ],
+        temperature: 0.3,
+      }),
+    });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('Gemini API error:', response.status, errorText);
+      console.error('Lovable AI error:', response.status, errorText);
       
       if (response.status === 429) {
-        throw new Error('Rate limit exceeded. Please wait and try again.');
+        return new Response(
+          JSON.stringify({ error: 'Rate limit exceeded. Please wait and try again.' }),
+          { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
       
-      throw new Error(`Gemini API error: ${response.status}`);
+      if (response.status === 402) {
+        return new Response(
+          JSON.stringify({ error: 'AI credits exhausted. Please add credits to continue.' }),
+          { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      throw new Error(`AI API error: ${response.status}`);
     }
 
     const result = await response.json();
-    const aiResponse = result.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const aiResponse = result.choices?.[0]?.message?.content || '';
     
-    console.log('Report generated successfully');
+    console.log('Report generated successfully, parsing response...');
 
     // Parse JSON from response
     let report;
     try {
+      // Try to extract JSON from the response
       const jsonMatch = aiResponse.match(/```json\n?([\s\S]*?)\n?```/) || 
+                        aiResponse.match(/```\n?([\s\S]*?)\n?```/) ||
                         aiResponse.match(/\{[\s\S]*\}/);
       const jsonStr = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : aiResponse;
-      report = JSON.parse(jsonStr);
+      report = JSON.parse(jsonStr.trim());
+      console.log('Report parsed successfully');
     } catch (parseError) {
       console.error('Failed to parse report JSON:', parseError);
-      // Return a basic report structure
+      console.log('Raw response:', aiResponse.substring(0, 500));
+      
+      // Generate a fallback report based on the issues
+      const criticalCount = issues?.filter((i: any) => i.severity === 'critical').length || 0;
+      const highCount = issues?.filter((i: any) => i.severity === 'high').length || 0;
+      const mediumCount = issues?.filter((i: any) => i.severity === 'medium').length || 0;
+      const lowCount = issues?.filter((i: any) => i.severity === 'low').length || 0;
+      const totalIssues = issues?.length || 0;
+      
+      // Calculate score based on issues
+      const baseScore = 100;
+      const deductions = (criticalCount * 25) + (highCount * 15) + (mediumCount * 8) + (lowCount * 3);
+      const overallScore = Math.max(0, baseScore - deductions);
+      
       report = {
         summary: {
-          overallScore: issues?.length ? Math.max(0, 100 - (issues.length * 10)) : 100,
-          status: issues?.length > 3 ? 'Needs Attention' : 'Pass',
-          totalIssues: issues?.length || 0,
-          criticalIssues: issues?.filter((i: any) => i.severity === 'critical').length || 0,
-          highIssues: issues?.filter((i: any) => i.severity === 'high').length || 0,
-          mediumIssues: issues?.filter((i: any) => i.severity === 'medium').length || 0,
-          lowIssues: issues?.filter((i: any) => i.severity === 'low').length || 0
+          overallScore,
+          status: overallScore >= 90 ? 'Pass' : overallScore >= 70 ? 'Needs Attention' : 'Fail',
+          totalIssues,
+          criticalIssues: criticalCount,
+          highIssues: highCount,
+          mediumIssues: mediumCount,
+          lowIssues: lowCount
         },
-        executiveSummary: 'Inspection completed. Please review the detailed findings.',
+        executiveSummary: `This inspection of Room ${roomInfo?.roomNumber} at ${roomInfo?.university} identified ${totalIssues} issues requiring attention. ${criticalCount > 0 ? `There are ${criticalCount} critical issues that need immediate attention. ` : ''}The room ${overallScore >= 70 ? 'is generally in acceptable condition but requires maintenance.' : 'requires significant repairs before it can be occupied.'}`,
+        detailedFindings: issues?.map((issue: any) => ({
+          category: issue.category,
+          item: issue.title,
+          status: 'Fail',
+          issue: issue.description,
+          severity: issue.severity,
+          recommendation: `Address the ${issue.severity} priority ${issue.category.toLowerCase()} issue: ${issue.title}`
+        })) || [],
+        recommendations: issues?.filter((i: any) => i.severity === 'critical' || i.severity === 'high').map((issue: any) => ({
+          priority: issue.severity === 'critical' ? 'Immediate' : 'Short-term',
+          action: `Fix ${issue.title}: ${issue.description}`,
+          timeframe: issue.severity === 'critical' ? 'Within 24 hours' : 'Within 1 week'
+        })) || [],
+        conclusion: `Room ${roomInfo?.roomNumber} received an overall score of ${overallScore}%. ${totalIssues > 0 ? `${totalIssues} issues were identified during the inspection.` : 'No significant issues were found.'} ${overallScore < 70 ? 'The room is not ready for occupancy until critical issues are resolved.' : 'The room is generally fit for occupancy with noted maintenance items.'}`,
         rawResponse: aiResponse
       };
     }
