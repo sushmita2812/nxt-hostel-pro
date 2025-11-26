@@ -47,19 +47,44 @@ export default function UniversityDashboard() {
     if (user) {
       fetchDashboardData();
       
-      // Set up real-time subscription
+      // Set up real-time subscription for live updates
       const channel = supabase
-        .channel('university-dashboard')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'inspections' }, () => {
+        .channel('university-dashboard-changes')
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'inspections' 
+        }, (payload) => {
+          console.log('Inspection change detected:', payload);
           fetchDashboardData();
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, () => {
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'issues' 
+        }, (payload) => {
+          console.log('Issue change detected:', payload);
           fetchDashboardData();
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'rooms' 
+        }, (payload) => {
+          console.log('Room change detected:', payload);
           fetchDashboardData();
         })
-        .subscribe();
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'universities' 
+        }, (payload) => {
+          console.log('University change detected:', payload);
+          fetchDashboardData();
+        })
+        .subscribe((status) => {
+          console.log('Realtime subscription status:', status);
+        });
 
       return () => {
         supabase.removeChannel(channel);

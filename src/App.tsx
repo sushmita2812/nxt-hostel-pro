@@ -99,7 +99,7 @@ const App = () => (
             <Route
               path="/inspector/inspection/:inspectionId/report"
               element={
-                <ProtectedRoute allowedRoles={['inspector']}>
+                <ProtectedRoute allowedRoles={['inspector', 'university_admin', 'manager', 'super_admin']}>
                   <InspectionReport />
                 </ProtectedRoute>
               }
