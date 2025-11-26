@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Camera, Paperclip, Mic, Send, X, Video, Image } from 'lucide-react';
+import { Camera, Paperclip, Mic, Send, X, Video, Image, Upload, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface ChatInputProps {
@@ -23,6 +23,8 @@ export function ChatInput({
 }: ChatInputProps) {
   const [message, setMessage] = useState('');
   const [showMediaOptions, setShowMediaOptions] = useState(false);
+  const [previewMedia, setPreviewMedia] = useState<{ file: File; url: string; type: 'image' | 'video' } | null>(null);
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -44,17 +46,87 @@ export function ChatInput({
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: 'image' | 'video') => {
     const file = e.target.files?.[0];
     if (file) {
-      onSendMedia(file, type);
+      const url = URL.createObjectURL(file);
+      setPreviewMedia({ file, url, type });
       setShowMediaOptions(false);
     }
     e.target.value = '';
   };
 
+  const handleUploadMedia = () => {
+    if (previewMedia) {
+      onSendMedia(previewMedia.file, previewMedia.type);
+      URL.revokeObjectURL(previewMedia.url);
+      setPreviewMedia(null);
+    }
+  };
+
+  const handleRetake = () => {
+    if (previewMedia) {
+      URL.revokeObjectURL(previewMedia.url);
+      setPreviewMedia(null);
+    }
+  };
+
   return (
     <div className="border-t bg-background p-3">
+      {/* Media Preview */}
+      {previewMedia && (
+        <div className="mb-3 relative bg-muted rounded-xl p-3">
+          <div className="flex items-center gap-3">
+            <div className="w-24 h-24 rounded-lg overflow-hidden bg-background">
+              {previewMedia.type === 'image' ? (
+                <img 
+                  src={previewMedia.url} 
+                  alt="Preview" 
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <video 
+                  src={previewMedia.url} 
+                  className="w-full h-full object-cover"
+                  controls
+                />
+              )}
+            </div>
+            
+            <div className="flex-1">
+              <p className="text-sm font-medium">
+                {previewMedia.type === 'image' ? '📸 Photo ready' : '🎥 Video ready'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {(previewMedia.file.size / 1024 / 1024).toFixed(2)} MB
+              </p>
+            </div>
+            
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRetake}
+                className="gap-1"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Retake
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleUploadMedia}
+                className="gap-1 bg-green-600 hover:bg-green-700"
+              >
+                <Upload className="w-4 h-4" />
+                Upload
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Media options popup */}
-      {showMediaOptions && (
-        <div className="absolute bottom-20 left-4 bg-card rounded-2xl shadow-xl p-4 border animate-in slide-in-from-bottom-2">
+      {showMediaOptions && !previewMedia && (
+        <div className="absolute bottom-20 left-4 bg-card rounded-2xl shadow-xl p-4 border animate-in slide-in-from-bottom-2 z-50">
           <div className="grid grid-cols-3 gap-4">
             <button
               type="button"
@@ -145,7 +217,7 @@ export function ChatInput({
           size="icon"
           className="shrink-0 rounded-full"
           onClick={() => setShowMediaOptions(!showMediaOptions)}
-          disabled={disabled || isRecording}
+          disabled={disabled || isRecording || !!previewMedia}
         >
           <Paperclip className="w-5 h-5 text-muted-foreground" />
         </Button>
@@ -157,7 +229,7 @@ export function ChatInput({
             onChange={(e) => setMessage(e.target.value)}
             onKeyPress={handleKeyPress}
             placeholder={isRecording ? 'Recording...' : 'Type a message...'}
-            disabled={disabled || isRecording}
+            disabled={disabled || isRecording || !!previewMedia}
             className="w-full px-4 py-2 pr-10 bg-muted rounded-2xl resize-none text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 max-h-32 min-h-[40px]"
             rows={1}
           />
@@ -169,7 +241,7 @@ export function ChatInput({
             size="icon"
             className="shrink-0 rounded-full bg-primary hover:bg-primary/90"
             onClick={handleSend}
-            disabled={disabled || isLoading}
+            disabled={disabled || isLoading || !!previewMedia}
           >
             <Send className="w-5 h-5" />
           </Button>
@@ -179,7 +251,7 @@ export function ChatInput({
             variant={isRecording ? 'destructive' : 'default'}
             className={`shrink-0 rounded-full ${isRecording ? 'animate-pulse' : ''}`}
             onClick={isRecording ? onStopRecording : onStartRecording}
-            disabled={disabled || isLoading}
+            disabled={disabled || isLoading || !!previewMedia}
           >
             <Mic className="w-5 h-5" />
           </Button>
