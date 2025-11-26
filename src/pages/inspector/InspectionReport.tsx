@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -72,6 +73,7 @@ interface ChatMessage {
 export default function InspectionReport() {
   const { inspectionId } = useParams();
   const navigate = useNavigate();
+  const { userRole } = useAuth();
   const [inspection, setInspection] = useState<any>(null);
   const [issues, setIssues] = useState<any[]>([]);
   const [media, setMedia] = useState<any[]>([]);
@@ -584,26 +586,30 @@ export default function InspectionReport() {
         {/* Action Buttons */}
         <div className="flex flex-wrap gap-4 justify-center print:hidden">
           <Button
-            onClick={() => navigate('/inspector/dashboard')}
+            onClick={() => navigate(-1)}
             variant="outline"
             className="px-6"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
+            Back
           </Button>
-          <Button
-            onClick={() => navigate(`/inspector/inspection/${inspectionId}`)}
-            variant="outline"
-            className="px-6"
-          >
-            View Less
-          </Button>
-          <Button
-            onClick={() => navigate('/inspector/inspect/new')}
-            className="px-6"
-          >
-            Start New Inspection
-          </Button>
+          {userRole === 'inspector' && (
+            <>
+              <Button
+                onClick={() => navigate(`/inspector/inspection/${inspectionId}`)}
+                variant="outline"
+                className="px-6"
+              >
+                View Less
+              </Button>
+              <Button
+                onClick={() => navigate('/inspector/inspect/new')}
+                className="px-6"
+              >
+                Start New Inspection
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
