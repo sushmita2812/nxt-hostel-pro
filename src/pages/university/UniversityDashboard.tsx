@@ -1,18 +1,218 @@
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Download, AlertCircle, Calendar, CheckCircle2 } from 'lucide-react';
+import { Download, AlertCircle, Calendar, CheckCircle2, Loader2, Eye, ImageIcon } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
+
+interface RoomIssue {
+  id: string;
+  roomNumber: string;
+  issue: string;
+  severity: string;
+  estimatedCost: number | null;
+  inspectionId: string;
+}
 
 export default function UniversityDashboard() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [university, setUniversity] = useState<any>(null);
+  const [stats, setStats] = useState({
+    totalRooms: 0,
+    inspectedRooms: 0,
+    readyRooms: 0,
+    minorIssueRooms: 0,
+    criticalRooms: 0,
+    avgScore: 0,
+    openingDate: null as Date | null
+  });
+  const [topIssues, setTopIssues] = useState<RoomIssue[]>([]);
+  const [recentInspections, setRecentInspections] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (user) {
+      fetchDashboardData();
+      
+      // Set up real-time subscription
+      const channel = supabase
+        .channel('university-dashboard')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'inspections' }, () => {
+          fetchDashboardData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, () => {
+          fetchDashboardData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
+          fetchDashboardData();
+        })
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [user]);
+
+  const fetchDashboardData = async () => {
+    try {
+      // Get user's university
+      const { data: userRole, error: roleError } = await supabase
+        .from('user_roles')
+        .select('university_id')
+        .eq('user_id', user?.id)
+        .eq('role', 'university_admin')
+        .single();
+
+      if (roleError || !userRole?.university_id) {
+        console.error('Error fetching user role:', roleError);
+        setLoading(false);
+        return;
+      }
+
+      // Fetch university details
+      const { data: uniData, error: uniError } = await supabase
+        .from('universities')
+        .select('*')
+        .eq('id', userRole.university_id)
+        .single();
+
+      if (uniError) throw uniError;
+      setUniversity(uniData);
+
+      // Fetch rooms for this university
+      const { data: roomsData, error: roomsError } = await supabase
+        .from('rooms')
+        .select('*')
+        .eq('university_id', userRole.university_id);
+
+      if (roomsError) throw roomsError;
+
+      // Calculate room stats
+      const inspectedRooms = (roomsData || []).filter(r => r.latest_score !== null);
+      const totalScore = inspectedRooms.reduce((sum, r) => sum + (r.latest_score || 0), 0);
+      const avgScore = inspectedRooms.length > 0 ? Math.round(totalScore / inspectedRooms.length) : 0;
+
+      const readyRooms = inspectedRooms.filter(r => (r.latest_score || 0) >= 90).length;
+      const minorIssueRooms = inspectedRooms.filter(r => (r.latest_score || 0) >= 70 && (r.latest_score || 0) < 90).length;
+      const criticalRooms = inspectedRooms.filter(r => (r.latest_score || 0) < 70).length;
+
+      setStats({
+        totalRooms: uniData?.total_rooms || roomsData?.length || 0,
+        inspectedRooms: inspectedRooms.length,
+        readyRooms,
+        minorIssueRooms,
+        criticalRooms,
+        avgScore,
+        openingDate: uniData?.opening_date ? new Date(uniData.opening_date) : null
+      });
+
+      // Fetch top priority issues
+      const { data: issuesData, error: issuesError } = await supabase
+        .from('issues')
+        .select(`
+          id,
+          title,
+          severity,
+          estimated_fix_cost,
+          inspection_id,
+          rooms!inner(room_number, university_id)
+        `)
+        .eq('rooms.university_id', userRole.university_id)
+        .eq('status', 'open')
+        .order('severity', { ascending: true })
+        .limit(5);
+
+      if (!issuesError && issuesData) {
+        setTopIssues(issuesData.map(issue => ({
+          id: issue.id,
+          roomNumber: (issue.rooms as any)?.room_number || 'N/A',
+          issue: issue.title,
+          severity: issue.severity,
+          estimatedCost: issue.estimated_fix_cost,
+          inspectionId: issue.inspection_id
+        })));
+      }
+
+      // Fetch recent inspections
+      const { data: inspectionsData, error: inspError } = await supabase
+        .from('inspections')
+        .select(`
+          id,
+          status,
+          overall_score,
+          inspection_date,
+          rooms!inner(room_number, university_id)
+        `)
+        .eq('rooms.university_id', userRole.university_id)
+        .in('status', ['submitted', 'approved'])
+        .order('inspection_date', { ascending: false })
+        .limit(10);
+
+      if (!inspError && inspectionsData) {
+        setRecentInspections(inspectionsData);
+      }
+
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusColor = () => {
+    if (stats.avgScore >= 90) return 'border-success';
+    if (stats.avgScore >= 70) return 'border-warning';
+    return 'border-destructive';
+  };
+
+  const getStatusBadge = () => {
+    if (stats.avgScore >= 90) return <Badge className="bg-success text-success-foreground">Ready</Badge>;
+    if (stats.avgScore >= 70) return <Badge className="bg-warning text-warning-foreground">At Risk - Action Required</Badge>;
+    return <Badge className="bg-destructive text-destructive-foreground">Critical - Urgent Action</Badge>;
+  };
+
+  const getDaysRemaining = () => {
+    if (!stats.openingDate) return null;
+    const today = new Date();
+    const diff = stats.openingDate.getTime() - today.getTime();
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout title="University Admin">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!university) {
+    return (
+      <DashboardLayout title="University Admin">
+        <div className="flex flex-col items-center justify-center h-64">
+          <p className="text-muted-foreground">No university assigned to this account.</p>
+          <p className="text-sm text-muted-foreground mt-2">Please contact your administrator.</p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout title="University Admin">
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-3xl font-bold tracking-tight">VIT Chennai</h2>
-            <p className="text-muted-foreground">Hostel Readiness Report</p>
+            <h2 className="text-3xl font-bold tracking-tight">{university.name}</h2>
+            <p className="text-muted-foreground">Hostel Readiness Report - {university.location}</p>
           </div>
           <Button className="gap-2">
             <Download className="h-4 w-4" />
@@ -21,35 +221,51 @@ export default function UniversityDashboard() {
         </div>
 
         {/* Overall Readiness Score */}
-        <Card className="border-2 border-warning">
+        <Card className={`border-2 ${getStatusColor()}`}>
           <CardContent className="pt-6">
             <div className="text-center">
-              <div className="mb-2 text-6xl font-bold text-warning">78%</div>
+              <div className={`mb-2 text-6xl font-bold ${stats.avgScore >= 90 ? 'text-success' : stats.avgScore >= 70 ? 'text-warning' : 'text-destructive'}`}>
+                {stats.avgScore > 0 ? `${stats.avgScore}%` : 'N/A'}
+              </div>
               <p className="text-lg font-medium">Overall Readiness</p>
-              <Badge className="mt-2 bg-warning text-warning-foreground">
-                At Risk - Action Required
-              </Badge>
+              {stats.avgScore > 0 && getStatusBadge()}
             </div>
             <div className="mt-6 space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Target: 90%</span>
-                <span className="font-medium">12% to go</span>
+                <span className="font-medium">
+                  {stats.avgScore >= 90 ? 'Target achieved!' : `${90 - stats.avgScore}% to go`}
+                </span>
               </div>
-              <Progress value={78} className="h-2" />
+              <Progress value={stats.avgScore} className="h-2" />
             </div>
           </CardContent>
         </Card>
 
         {/* Status Breakdown */}
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium">Total Rooms</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-baseline gap-2">
+                <div className="text-3xl font-bold">{stats.totalRooms}</div>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {stats.inspectedRooms} inspected
+              </p>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium">Ready Rooms</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold text-success">45</div>
-                <div className="text-sm text-muted-foreground">/ 120 rooms</div>
+                <div className="text-3xl font-bold text-success">{stats.readyRooms}</div>
+                <div className="text-sm text-muted-foreground">/ {stats.inspectedRooms}</div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 90%+ quality score
@@ -63,7 +279,7 @@ export default function UniversityDashboard() {
             </CardHeader>
             <CardContent>
               <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold text-warning">58</div>
+                <div className="text-3xl font-bold text-warning">{stats.minorIssueRooms}</div>
                 <div className="text-sm text-muted-foreground">rooms</div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -78,7 +294,7 @@ export default function UniversityDashboard() {
             </CardHeader>
             <CardContent>
               <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold text-danger">17</div>
+                <div className="text-3xl font-bold text-destructive">{stats.criticalRooms}</div>
                 <div className="text-sm text-muted-foreground">rooms</div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -88,70 +304,141 @@ export default function UniversityDashboard() {
           </Card>
         </div>
 
+        {/* Recent Inspections */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-primary" />
+              Recent Inspections
+            </CardTitle>
+            <CardDescription>
+              Latest completed room inspections with photo evidence
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {recentInspections.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No inspections completed yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {recentInspections.map(inspection => (
+                  <div key={inspection.id} className="flex items-center justify-between rounded-lg border p-4 hover:bg-muted/50 transition-colors">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-medium">
+                          Room {(inspection.rooms as any)?.room_number}
+                        </span>
+                        <Badge 
+                          className={
+                            (inspection.overall_score || 0) >= 90 
+                              ? 'bg-success/20 text-success' 
+                              : (inspection.overall_score || 0) >= 70 
+                                ? 'bg-warning/20 text-warning'
+                                : 'bg-destructive/20 text-destructive'
+                          }
+                        >
+                          {inspection.overall_score || 0}%
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {format(new Date(inspection.inspection_date), 'MMM d, yyyy h:mm a')}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate(`/inspector/inspection/${inspection.id}/report`)}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        View Report
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Top 5 Priority Issues */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-danger" />
-              Top 5 Priority Issues
+              <AlertCircle className="h-5 w-5 text-destructive" />
+              Top Priority Issues
             </CardTitle>
             <CardDescription>
               Most critical problems requiring immediate attention
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {[
-                { room: '301-A', issue: 'AC not functional', severity: 'critical', cost: '₹25,000' },
-                { room: '405-B', issue: 'Water leakage in bathroom', severity: 'high', cost: '₹18,000' },
-                { room: '201-C', issue: 'Broken window panes', severity: 'high', cost: '₹12,000' },
-                { room: '502-A', issue: 'Electrical wiring exposed', severity: 'critical', cost: '₹30,000' },
-                { room: '303-D', issue: 'Geyser not working', severity: 'medium', cost: '₹8,000' },
-              ].map((item, i) => (
-                <div key={i} className="flex items-center justify-between rounded-lg border p-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-medium">{item.room}</span>
-                      <Badge 
-                        variant={item.severity === 'critical' ? 'destructive' : 'secondary'}
-                        className="text-xs"
-                      >
-                        {item.severity}
-                      </Badge>
+            {topIssues.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No open issues found. Great job!</p>
+            ) : (
+              <div className="space-y-4">
+                {topIssues.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-medium">{item.roomNumber}</span>
+                        <Badge 
+                          variant={item.severity === 'critical' ? 'destructive' : 'secondary'}
+                          className="text-xs"
+                        >
+                          {item.severity}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">{item.issue}</p>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.issue}</p>
+                    <div className="text-right flex items-center gap-4">
+                      {item.estimatedCost && (
+                        <div>
+                          <p className="font-medium">₹{item.estimatedCost.toLocaleString()}</p>
+                          <p className="text-xs text-muted-foreground">Est. cost</p>
+                        </div>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/inspector/inspection/${item.inspectionId}/report`)}
+                      >
+                        <ImageIcon className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-medium">{item.cost}</p>
-                    <p className="text-xs text-muted-foreground">Est. cost</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
         {/* Timeline */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Opening Timeline
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Opening Date</p>
-                <p className="text-2xl font-bold">August 15, 2025</p>
+        {stats.openingDate && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="h-5 w-5" />
+                Opening Timeline
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Opening Date</p>
+                  <p className="text-2xl font-bold">
+                    {format(stats.openingDate, 'MMMM d, yyyy')}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-muted-foreground">Days Remaining</p>
+                  <p className={`text-2xl font-bold ${(getDaysRemaining() || 0) <= 30 ? 'text-destructive' : 'text-warning'}`}>
+                    {getDaysRemaining()} days
+                  </p>
+                </div>
               </div>
-              <div className="text-right">
-                <p className="text-sm text-muted-foreground">Days Remaining</p>
-                <p className="text-2xl font-bold text-warning">45 days</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </DashboardLayout>
   );
