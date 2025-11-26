@@ -30,13 +30,14 @@ export default function UniversityDashboard() {
   const [university, setUniversity] = useState<any>(null);
   const [stats, setStats] = useState({
     totalRooms: 0,
+    nxtwaveRooms: 0, // Rooms assigned for NxtWave students
     inspectedRooms: 0,
     readyRooms: 0,
     minorIssueRooms: 0,
     criticalRooms: 0,
     avgScore: 0,
-    overallReadiness: 0, // % of total rooms that are ready (90%+)
-    inspectionProgress: 0, // % of rooms inspected
+    overallReadiness: 0, // % of NxtWave rooms that are ready (90%+)
+    inspectionProgress: 0, // % of NxtWave rooms inspected
     openingDate: null as Date | null
   });
   const [topIssues, setTopIssues] = useState<RoomIssue[]>([]);
@@ -160,14 +161,18 @@ export default function UniversityDashboard() {
       const minorIssueRooms = inspectedRooms.filter(([_, score]) => score >= 70 && score < 90).length;
       const criticalRooms = inspectedRooms.filter(([_, score]) => score < 70).length;
 
-      const totalRoomsCount = uniData?.total_rooms || roomsData?.length || 0;
-      // Overall readiness = % of TOTAL rooms that are ready (90%+)
-      const overallReadiness = totalRoomsCount > 0 ? Math.round((readyRooms / totalRoomsCount) * 100) : 0;
-      // Inspection progress = % of rooms inspected
-      const inspectionProgress = totalRoomsCount > 0 ? Math.round((inspectedRooms.length / totalRoomsCount) * 100) : 0;
+      const totalRoomsCount = uniData?.total_rooms || 0;
+      const nxtwaveRoomsCount = uniData?.nxtwave_assigned_rooms || 0;
+      
+      // Calculate based on NxtWave assigned rooms, not total rooms
+      // Overall readiness = % of NxtWave rooms that are ready (90%+)
+      const overallReadiness = nxtwaveRoomsCount > 0 ? Math.round((readyRooms / nxtwaveRoomsCount) * 100) : 0;
+      // Inspection progress = % of NxtWave rooms inspected
+      const inspectionProgress = nxtwaveRoomsCount > 0 ? Math.round((inspectedRooms.length / nxtwaveRoomsCount) * 100) : 0;
 
       setStats({
         totalRooms: totalRoomsCount,
+        nxtwaveRooms: nxtwaveRoomsCount,
         inspectedRooms: inspectedRooms.length,
         readyRooms,
         minorIssueRooms,
@@ -231,24 +236,24 @@ export default function UniversityDashboard() {
     }
   };
 
-  const handleSaveTotalRooms = async () => {
+  const handleSaveNxtwaveRooms = async () => {
     if (!university) return;
     
     setSavingTotalRooms(true);
     try {
       const { error } = await supabase
         .from('universities')
-        .update({ total_rooms: newTotalRooms })
+        .update({ nxtwave_assigned_rooms: newTotalRooms })
         .eq('id', university.id);
 
       if (error) throw error;
 
-      setUniversity((prev: any) => ({ ...prev, total_rooms: newTotalRooms }));
-      setStats(prev => ({ ...prev, totalRooms: newTotalRooms }));
-      toast.success(`Total rooms updated to ${newTotalRooms}`);
+      setUniversity((prev: any) => ({ ...prev, nxtwave_assigned_rooms: newTotalRooms }));
+      setStats(prev => ({ ...prev, nxtwaveRooms: newTotalRooms }));
+      toast.success(`NxtWave assigned rooms updated to ${newTotalRooms}`);
       setEditTotalRoomsOpen(false);
     } catch (error: any) {
-      toast.error('Failed to update total rooms');
+      toast.error('Failed to update NxtWave rooms');
       console.error(error);
     } finally {
       setSavingTotalRooms(false);
@@ -256,7 +261,7 @@ export default function UniversityDashboard() {
   };
 
   const openEditTotalRooms = () => {
-    setNewTotalRooms(stats.totalRooms);
+    setNewTotalRooms(stats.nxtwaveRooms);
     setEditTotalRoomsOpen(true);
   };
 
@@ -325,7 +330,7 @@ export default function UniversityDashboard() {
                 </div>
                 <p className="text-lg font-medium">Overall Readiness</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {stats.readyRooms} of {stats.totalRooms} rooms ready (90%+ score)
+                  {stats.readyRooms} of {stats.nxtwaveRooms} NxtWave rooms ready (90%+ score)
                 </p>
                 {getStatusBadge()}
                 <div className="mt-4 space-y-2">
@@ -346,7 +351,7 @@ export default function UniversityDashboard() {
                 </div>
                 <p className="text-lg font-medium">Inspection Progress</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {stats.inspectedRooms} of {stats.totalRooms} rooms inspected
+                  {stats.inspectedRooms} of {stats.nxtwaveRooms} NxtWave rooms inspected
                 </p>
                 {stats.inspectedRooms > 0 && (
                   <Badge variant="outline" className="mt-2">
@@ -356,7 +361,7 @@ export default function UniversityDashboard() {
                 <div className="mt-4 space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Inspections completed</span>
-                    <span className="font-medium">{stats.inspectedRooms} / {stats.totalRooms}</span>
+                    <span className="font-medium">{stats.inspectedRooms} / {stats.nxtwaveRooms}</span>
                   </div>
                   <Progress value={stats.inspectionProgress} className="h-2" />
                 </div>
@@ -370,13 +375,13 @@ export default function UniversityDashboard() {
           <Card className="relative">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium flex items-center justify-between">
-                Total Rooms
+                NxtWave Rooms
                 <Button
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8"
                   onClick={openEditTotalRooms}
-                  title="Edit total rooms"
+                  title="Edit NxtWave assigned rooms"
                 >
                   <Settings className="h-4 w-4" />
                 </Button>
@@ -384,7 +389,8 @@ export default function UniversityDashboard() {
             </CardHeader>
             <CardContent>
               <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold">{stats.totalRooms}</div>
+                <div className="text-3xl font-bold">{stats.nxtwaveRooms}</div>
+                <div className="text-sm text-muted-foreground">/ {stats.totalRooms} total</div>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 {stats.inspectedRooms} inspected
@@ -574,20 +580,21 @@ export default function UniversityDashboard() {
           </Card>
         )}
 
-        {/* Edit Total Rooms Modal */}
+        {/* Edit NxtWave Rooms Modal */}
         <Dialog open={editTotalRoomsOpen} onOpenChange={setEditTotalRoomsOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Edit Total Rooms</DialogTitle>
+              <DialogTitle>Edit NxtWave Assigned Rooms</DialogTitle>
             </DialogHeader>
             <div className="space-y-6 py-4">
               <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
                 <h4 className="font-bold text-blue-900 text-lg">{university?.name}</h4>
                 <p className="text-sm text-blue-700">📍 {university?.location}</p>
+                <p className="text-xs text-blue-600 mt-1">Total Rooms: {stats.totalRooms}</p>
               </div>
 
               <div className="bg-gray-50 rounded-xl p-6">
-                <Label className="text-lg font-bold mb-4 block text-center">Total University Rooms</Label>
+                <Label className="text-lg font-bold mb-4 block text-center">NxtWave Assigned Rooms</Label>
                 <div className="flex items-center justify-center gap-4">
                   <Button
                     type="button"
@@ -613,8 +620,9 @@ export default function UniversityDashboard() {
                   <Input
                     type="number"
                     min={0}
+                    max={stats.totalRooms}
                     value={newTotalRooms}
-                    onChange={(e) => setNewTotalRooms(Math.max(0, parseInt(e.target.value) || 0))}
+                    onChange={(e) => setNewTotalRooms(Math.max(0, Math.min(stats.totalRooms, parseInt(e.target.value) || 0)))}
                     className="text-center text-4xl font-bold w-32 h-20 border-2 border-blue-300 focus:border-blue-500"
                   />
                   
@@ -622,7 +630,7 @@ export default function UniversityDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewTotalRooms(prev => prev + 1)}
+                    onClick={() => setNewTotalRooms(prev => Math.min(stats.totalRooms, prev + 1))}
                     className="h-14 w-14"
                   >
                     <Plus className="w-6 h-6" />
@@ -631,14 +639,14 @@ export default function UniversityDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewTotalRooms(prev => prev + 10)}
+                    onClick={() => setNewTotalRooms(prev => Math.min(stats.totalRooms, prev + 10))}
                     className="h-14 w-14 text-xl"
                   >
                     +10
                   </Button>
                 </div>
                 <p className="text-center text-sm text-gray-500 mt-3">
-                  Enter the total number of rooms in your university hostel
+                  Number of rooms assigned for NxtWave students (max: {stats.totalRooms})
                 </p>
               </div>
 
@@ -646,7 +654,7 @@ export default function UniversityDashboard() {
               <div>
                 <Label className="text-sm font-medium mb-2 block">Quick Select</Label>
                 <div className="flex flex-wrap gap-2">
-                  {[50, 100, 150, 200, 250, 300, 400, 500].map(num => (
+                  {[50, 100, 150, 200, 250, 300].filter(num => num <= stats.totalRooms).map(num => (
                     <Button
                       key={num}
                       type="button"
@@ -665,7 +673,7 @@ export default function UniversityDashboard() {
                 <Button variant="outline" onClick={() => setEditTotalRoomsOpen(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleSaveTotalRooms} disabled={savingTotalRooms}>
+                <Button onClick={handleSaveNxtwaveRooms} disabled={savingTotalRooms}>
                   {savingTotalRooms ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
