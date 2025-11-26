@@ -1,0 +1,429 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { ChatMessage } from './ChatMessage';
+import { ChatInput } from './ChatInput';
+import { AudioRecorder } from '@/utils/audioRecorder';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { ArrowLeft, FileText, Loader2 } from 'lucide-react';
+
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: Date;
+  mediaUrl?: string;
+  mediaType?: 'image' | 'video';
+}
+
+interface Issue {
+  title: string;
+  description: string;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: string;
+}
+
+interface InspectionChatViewProps {
+  inspectionId: string;
+  roomInfo: {
+    roomNumber: string;
+    roomType: string;
+    university: string;
+    floor: number;
+  };
+}
+
+export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatViewProps) {
+  const navigate = useNavigate();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [mediaFiles, setMediaFiles] = useState<{ url: string; type: 'image' | 'video'; file: File }[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
+  const [inspectionComplete, setInspectionComplete] = useState(false);
+  
+  const audioRecorderRef = useRef<AudioRecorder | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    audioRecorderRef.current = new AudioRecorder();
+    audioRef.current = new Audio();
+    
+    // Send initial greeting
+    sendInitialGreeting();
+
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const sendInitialGreeting = async () => {
+    const greeting = `Hi there! 👋 I'm NAVI, your AI inspection assistant. I'll help you inspect Room ${roomInfo.roomNumber} at ${roomInfo.university}.\n\nLet's start with the FLOORING. Please look at the floor and tell me:\n- Are there any cracks, stains, or damage?\n- Is it clean?\n\nJust speak or type your observations!`;
+    
+    const assistantMessage: Message = {
+      id: Date.now().toString(),
+      role: 'assistant',
+      content: greeting,
+      timestamp: new Date()
+    };
+    
+    setMessages([assistantMessage]);
+    playAudio(greeting, assistantMessage.id);
+  };
+
+  const playAudio = async (text: string, messageId: string) => {
+    try {
+      setPlayingMessageId(messageId);
+      
+      const { data, error } = await supabase.functions.invoke('text-to-speech', {
+        body: { text, voiceId: 'ZT9u07TYPVl83ejeLakq' }
+      });
+
+      if (error) throw error;
+
+      if (data?.audioContent && audioRef.current) {
+        audioRef.current.src = `data:audio/mpeg;base64,${data.audioContent}`;
+        audioRef.current.onended = () => setPlayingMessageId(null);
+        audioRef.current.onerror = () => setPlayingMessageId(null);
+        await audioRef.current.play();
+      }
+    } catch (error) {
+      console.error('Error playing audio:', error);
+      setPlayingMessageId(null);
+    }
+  };
+
+  const sendMessage = async (content: string, mediaUrl?: string, mediaType?: 'image' | 'video') => {
+    if (isLoading) return;
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      role: 'user',
+      content,
+      timestamp: new Date(),
+      mediaUrl,
+      mediaType
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setIsLoading(true);
+
+    try {
+      // Prepare chat history for API
+      const chatHistory = messages.map(m => ({
+        role: m.role,
+        content: m.content
+      }));
+      chatHistory.push({ role: 'user', content });
+
+      const { data, error } = await supabase.functions.invoke('inspection-chat', {
+        body: { 
+          messages: chatHistory,
+          roomInfo
+        }
+      });
+
+      if (error) throw error;
+
+      const response = data;
+      
+      // Add assistant response
+      const assistantMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: response.message || 'I understand. Let me process that.',
+        timestamp: new Date()
+      };
+      
+      setMessages(prev => [...prev, assistantMessage]);
+
+      // Handle issue detection
+      if (response.status === 'fail' && response.issueDetails) {
+        setIssues(prev => [...prev, {
+          ...response.issueDetails,
+          category: response.currentCategory || 'General'
+        }]);
+      }
+
+      // Check if inspection is complete
+      if (response.isComplete) {
+        setInspectionComplete(true);
+      }
+
+      // Play audio response
+      playAudio(response.message || assistantMessage.content, assistantMessage.id);
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      toast.error('Failed to send message. Please try again.');
+      
+      // Add error message
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: "Sorry, I had trouble processing that. Could you please try again?",
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSendMedia = async (file: File, type: 'image' | 'video') => {
+    // Create local URL for preview
+    const url = URL.createObjectURL(file);
+    setMediaFiles(prev => [...prev, { url, type, file }]);
+    
+    // Send message with media
+    await sendMessage(
+      type === 'image' ? '📸 Photo captured' : '🎥 Video recorded',
+      url,
+      type
+    );
+  };
+
+  const startRecording = async () => {
+    try {
+      if (!audioRecorderRef.current) {
+        audioRecorderRef.current = new AudioRecorder();
+      }
+      await audioRecorderRef.current.start();
+      setIsRecording(true);
+      toast.success('Recording... Speak now!');
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      toast.error('Failed to access microphone');
+    }
+  };
+
+  const stopRecording = async () => {
+    try {
+      if (audioRecorderRef.current?.isRecording()) {
+        const audioData = await audioRecorderRef.current.stop();
+        setIsRecording(false);
+        
+        // Transcribe audio
+        toast.loading('Processing speech...', { id: 'transcribe' });
+        
+        const { data, error } = await supabase.functions.invoke('speech-to-text', {
+          body: { audioData }
+        });
+        
+        toast.dismiss('transcribe');
+        
+        if (error) throw error;
+        
+        if (data?.text) {
+          await sendMessage(data.text);
+        } else {
+          toast.error('Could not understand. Please try again.');
+        }
+      }
+    } catch (error) {
+      console.error('Error stopping recording:', error);
+      toast.error('Failed to process audio');
+      setIsRecording(false);
+    }
+  };
+
+  const generateReport = async () => {
+    setIsGeneratingReport(true);
+    toast.loading('Generating inspection report...', { id: 'report' });
+
+    try {
+      // Upload media files first
+      for (const media of mediaFiles) {
+        const fileName = `${inspectionId}/${Date.now()}_${media.file.name}`;
+        await supabase.storage
+          .from('inspection-media')
+          .upload(fileName, media.file);
+      }
+
+      // Save issues to database
+      for (const issue of issues) {
+        const roomData = await supabase
+          .from('inspections')
+          .select('room_id')
+          .eq('id', inspectionId)
+          .single();
+
+        if (roomData.data) {
+          await supabase.from('issues').insert({
+            inspection_id: inspectionId,
+            room_id: roomData.data.room_id,
+            title: issue.title,
+            description: issue.description,
+            severity: issue.severity,
+            category: issue.category,
+            status: 'open'
+          });
+        }
+      }
+
+      // Generate AI report
+      const { data, error } = await supabase.functions.invoke('generate-inspection-report', {
+        body: {
+          chatHistory: messages.map(m => ({ role: m.role, content: m.content })),
+          roomInfo,
+          issues,
+          mediaFiles: mediaFiles.map(m => ({ type: m.type }))
+        }
+      });
+
+      if (error) throw error;
+
+      // Update inspection with report
+      const overallScore = data?.report?.summary?.overallScore || 
+        Math.max(0, 100 - (issues.length * 10));
+
+      // Serialize messages for JSON storage
+      const serializedMessages = messages.map(m => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        timestamp: m.timestamp.toISOString(),
+        mediaUrl: m.mediaUrl,
+        mediaType: m.mediaType
+      }));
+
+      await supabase
+        .from('inspections')
+        .update({
+          status: 'submitted',
+          overall_score: overallScore,
+          ai_analysis: data?.report || {},
+          manual_checklist: { chatHistory: serializedMessages },
+          submitted_at: new Date().toISOString()
+        })
+        .eq('id', inspectionId);
+
+      toast.dismiss('report');
+      toast.success('Report generated successfully!');
+      
+      navigate(`/inspector/inspection/${inspectionId}/report`);
+    } catch (error) {
+      console.error('Error generating report:', error);
+      toast.dismiss('report');
+      toast.error('Failed to generate report');
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-screen bg-background">
+      {/* Header */}
+      <div className="bg-primary text-primary-foreground p-4 flex items-center gap-3 shadow-md">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-primary-foreground hover:bg-primary-foreground/10"
+          onClick={() => navigate('/inspector/dashboard')}
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        
+        <div className="flex-1">
+          <h1 className="font-semibold">NAVI - AI Inspector</h1>
+          <p className="text-xs text-primary-foreground/70">
+            Room {roomInfo.roomNumber} • {roomInfo.university}
+          </p>
+        </div>
+
+        {inspectionComplete && (
+          <Button
+            onClick={generateReport}
+            disabled={isGeneratingReport}
+            className="bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+          >
+            {isGeneratingReport ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <FileText className="w-4 h-4 mr-2" />
+            )}
+            Generate Report
+          </Button>
+        )}
+      </div>
+
+      {/* Progress bar */}
+      {issues.length > 0 && (
+        <div className="bg-muted px-4 py-2 text-xs flex items-center gap-2">
+          <span className="text-muted-foreground">Issues found:</span>
+          <span className="font-medium text-destructive">{issues.filter(i => i.severity === 'critical').length} Critical</span>
+          <span className="font-medium text-yellow-600">{issues.filter(i => i.severity === 'high').length} High</span>
+          <span className="font-medium text-blue-600">{issues.filter(i => i.severity === 'medium').length} Medium</span>
+        </div>
+      )}
+
+      {/* Chat messages */}
+      <ScrollArea className="flex-1 p-4" ref={scrollRef}>
+        <div className="max-w-2xl mx-auto">
+          {messages.map((message) => (
+            <ChatMessage
+              key={message.id}
+              message={message}
+              isPlaying={playingMessageId === message.id}
+              onPlayAudio={message.role === 'assistant' ? () => playAudio(message.content, message.id) : undefined}
+            />
+          ))}
+          
+          {isLoading && (
+            <div className="flex justify-start mb-3">
+              <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
+                <div className="flex gap-1">
+                  <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <div ref={messagesEndRef} />
+        </div>
+      </ScrollArea>
+
+      {/* Generate Report Button (when complete) */}
+      {inspectionComplete && !isGeneratingReport && (
+        <div className="p-4 bg-green-50 border-t border-green-200">
+          <div className="max-w-2xl mx-auto text-center">
+            <p className="text-green-800 mb-3">✅ Inspection complete! Ready to generate your report.</p>
+            <Button onClick={generateReport} className="bg-green-600 hover:bg-green-700">
+              <FileText className="w-4 h-4 mr-2" />
+              Generate Inspection Report
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Chat input */}
+      <ChatInput
+        onSendMessage={sendMessage}
+        onSendMedia={handleSendMedia}
+        onStartRecording={startRecording}
+        onStopRecording={stopRecording}
+        isRecording={isRecording}
+        isLoading={isLoading}
+        disabled={isGeneratingReport}
+      />
+    </div>
+  );
+}
