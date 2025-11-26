@@ -126,14 +126,37 @@ export default function UniversityDashboard() {
 
       if (roomsError) throw roomsError;
 
-      // Calculate room stats
-      const inspectedRooms = (roomsData || []).filter(r => r.latest_score !== null);
-      const totalScore = inspectedRooms.reduce((sum, r) => sum + (r.latest_score || 0), 0);
+      // Fetch all submitted/approved inspections to get actual scores
+      const { data: allInspections, error: allInspError } = await supabase
+        .from('inspections')
+        .select(`
+          id,
+          overall_score,
+          room_id,
+          rooms!inner(room_number, university_id)
+        `)
+        .eq('rooms.university_id', userRole.university_id)
+        .in('status', ['submitted', 'approved'])
+        .order('inspection_date', { ascending: false });
+
+      // Get the latest inspection score for each room
+      const roomScores = new Map<string, number>();
+      if (allInspections) {
+        for (const insp of allInspections) {
+          if (insp.room_id && insp.overall_score !== null && !roomScores.has(insp.room_id)) {
+            roomScores.set(insp.room_id, insp.overall_score);
+          }
+        }
+      }
+
+      // Calculate room stats based on actual inspection scores
+      const inspectedRooms = Array.from(roomScores.entries());
+      const totalScore = inspectedRooms.reduce((sum, [_, score]) => sum + score, 0);
       const avgScore = inspectedRooms.length > 0 ? Math.round(totalScore / inspectedRooms.length) : 0;
 
-      const readyRooms = inspectedRooms.filter(r => (r.latest_score || 0) >= 90).length;
-      const minorIssueRooms = inspectedRooms.filter(r => (r.latest_score || 0) >= 70 && (r.latest_score || 0) < 90).length;
-      const criticalRooms = inspectedRooms.filter(r => (r.latest_score || 0) < 70).length;
+      const readyRooms = inspectedRooms.filter(([_, score]) => score >= 90).length;
+      const minorIssueRooms = inspectedRooms.filter(([_, score]) => score >= 70 && score < 90).length;
+      const criticalRooms = inspectedRooms.filter(([_, score]) => score < 70).length;
 
       setStats({
         totalRooms: uniData?.total_rooms || roomsData?.length || 0,
