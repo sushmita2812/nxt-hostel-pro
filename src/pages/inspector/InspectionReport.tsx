@@ -586,12 +586,21 @@ export default function InspectionReport() {
         {/* Action Buttons */}
         <div className="flex flex-wrap gap-4 justify-center print:hidden">
           <Button
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              const dashboardPath = userRole === 'university_admin' 
+                ? '/university/dashboard' 
+                : userRole === 'manager' 
+                  ? '/manager/dashboard' 
+                  : userRole === 'super_admin'
+                    ? '/admin/dashboard'
+                    : '/inspector/dashboard';
+              navigate(dashboardPath);
+            }}
             variant="outline"
             className="px-6"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
+            Back to Dashboard
           </Button>
           {userRole === 'inspector' && (
             <>
