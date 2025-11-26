@@ -213,16 +213,50 @@ export function InspectionChatView({
   };
 
   const handleSendMedia = async (file: File, type: 'image' | 'video') => {
-    // Create local URL for preview
-    const url = URL.createObjectURL(file);
-    setMediaFiles(prev => [...prev, { url, type, file }]);
-    
-    // Send message with media
-    await sendMessage(
-      type === 'image' ? '📸 Photo captured' : '🎥 Video recorded',
-      url,
-      type
-    );
+    try {
+      // Upload to Supabase storage immediately for permanent URL
+      const fileName = `${inspectionId}/${Date.now()}_${file.name}`;
+      const { error: uploadError, data: uploadData } = await supabase.storage
+        .from('inspection-media')
+        .upload(fileName, file);
+
+      if (uploadError) {
+        console.error('Upload error:', uploadError);
+        toast.error('Failed to upload image');
+        return;
+      }
+
+      // Get public URL for the uploaded file
+      const { data: urlData } = supabase.storage
+        .from('inspection-media')
+        .getPublicUrl(fileName);
+
+      const permanentUrl = urlData.publicUrl;
+
+      // Save to inspection_media table
+      await supabase
+        .from('inspection_media')
+        .insert({
+          inspection_id: inspectionId,
+          storage_path: fileName,
+          file_name: file.name,
+          media_type: type,
+          file_size: file.size
+        });
+
+      // Keep track of files with their permanent URLs
+      setMediaFiles(prev => [...prev, { url: permanentUrl, type, file }]);
+      
+      // Send message with permanent storage URL
+      await sendMessage(
+        type === 'image' ? '📸 Photo captured' : '🎥 Video recorded',
+        permanentUrl,
+        type
+      );
+    } catch (error) {
+      console.error('Error handling media:', error);
+      toast.error('Failed to upload media');
+    }
   };
 
   const startRecording = async () => {
@@ -283,34 +317,11 @@ export function InspectionChatView({
 
       const roomId = inspData?.room_id;
 
-      // Upload media files and save to inspection_media table
-      const uploadedMedia = [];
-      for (const media of mediaFiles) {
-        const fileName = `${inspectionId}/${Date.now()}_${media.file.name}`;
-        const { error: uploadError } = await supabase.storage
-          .from('inspection-media')
-          .upload(fileName, media.file);
-
-        if (!uploadError) {
-          // Save to inspection_media table
-          const { data: mediaRecord, error: mediaError } = await supabase
-            .from('inspection_media')
-            .insert({
-              inspection_id: inspectionId,
-              storage_path: fileName,
-              file_name: media.file.name,
-              media_type: media.type,
-              file_size: media.file.size,
-              metadata: { originalUrl: media.url }
-            })
-            .select()
-            .single();
-
-          if (!mediaError && mediaRecord) {
-            uploadedMedia.push(mediaRecord);
-          }
-        }
-      }
+      // Get already uploaded media from database (uploaded during chat)
+      const { data: uploadedMedia } = await supabase
+        .from('inspection_media')
+        .select('*')
+        .eq('inspection_id', inspectionId);
 
       // Save issues to database
       for (const issue of issues) {
@@ -338,7 +349,7 @@ export function InspectionChatView({
           })),
           roomInfo,
           issues,
-          mediaFiles: uploadedMedia.map(m => ({ 
+          mediaFiles: (uploadedMedia || []).map(m => ({ 
             type: m.media_type,
             path: m.storage_path,
             name: m.file_name
