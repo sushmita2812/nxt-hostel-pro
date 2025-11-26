@@ -412,6 +412,7 @@ export default function InspectorDashboard() {
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Score</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Issues</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Actions</th>
+                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Progress</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
