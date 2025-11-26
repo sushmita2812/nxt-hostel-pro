@@ -10,6 +10,7 @@ export default function NewInspection() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [universities, setUniversities] = useState<any[]>([]);
+  const [selectedUniversity, setSelectedUniversity] = useState<any>(null);
   const [formData, setFormData] = useState({
     universityId: '',
     roomNumber: '',
@@ -17,12 +18,22 @@ export default function NewInspection() {
     floor: '',
     sharing: null as number | null,
     hasAC: null as boolean | null,
-    hostelType: ''
+    hostelType: '',
+    totalRoomsToInspect: 1
   });
 
   useEffect(() => {
     fetchUniversities();
   }, []);
+
+  useEffect(() => {
+    if (formData.universityId) {
+      const uni = universities.find(u => u.id === formData.universityId);
+      setSelectedUniversity(uni);
+    } else {
+      setSelectedUniversity(null);
+    }
+  }, [formData.universityId, universities]);
 
   const fetchUniversities = async () => {
     const { data, error } = await supabase
@@ -48,7 +59,8 @@ export default function NewInspection() {
            formData.roomNumber && 
            formData.sharing !== null && 
            formData.hasAC !== null && 
-           formData.hostelType;
+           formData.hostelType &&
+           formData.totalRoomsToInspect > 0;
   };
 
   const handleStartInspection = async () => {
@@ -105,7 +117,7 @@ export default function NewInspection() {
         roomId = newRoom.id;
       }
 
-      // Create inspection
+      // Create inspection with total rooms target
       const { data: inspection, error: inspError } = await supabase
         .from('inspections')
         .insert({
@@ -113,7 +125,11 @@ export default function NewInspection() {
           room_id: roomId,
           status: 'draft',
           manual_checklist: [],
-          ai_analysis: {}
+          ai_analysis: {
+            totalRoomsTarget: formData.totalRoomsToInspect,
+            hostelType: formData.hostelType,
+            block: formData.block
+          }
         })
         .select()
         .single();
@@ -130,24 +146,45 @@ export default function NewInspection() {
     }
   };
 
+  // Generate room count options based on university total rooms
+  const getRoomCountOptions = () => {
+    const maxRooms = selectedUniversity?.total_rooms || 100;
+    const options = [];
+    
+    // Add common increments
+    const increments = [1, 5, 10, 20, 50, 100];
+    for (const inc of increments) {
+      if (inc <= maxRooms) {
+        options.push(inc);
+      }
+    }
+    
+    // Add max rooms if not already included
+    if (maxRooms > 100 && !options.includes(maxRooms)) {
+      options.push(maxRooms);
+    }
+    
+    return [...new Set(options)].sort((a, b) => a - b);
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 py-8 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 to-primary/10 py-8 px-4">
       <div className="max-w-4xl mx-auto">
         
         {/* Back Button */}
         <button
           onClick={() => navigate('/inspector/dashboard')}
-          className="mb-6 px-4 py-2 bg-white text-gray-700 rounded-lg hover:bg-gray-100 font-semibold flex items-center gap-2 shadow-md"
+          className="mb-6 px-4 py-2 bg-card text-foreground rounded-lg hover:bg-muted font-semibold flex items-center gap-2 shadow-md border"
         >
           ← Back to Dashboard
         </button>
 
         {/* Header Card */}
-        <div className="bg-white rounded-2xl shadow-2xl p-8 mb-8">
+        <div className="bg-card rounded-2xl shadow-2xl p-8 mb-8 border">
           <div className="text-center mb-8">
             <div className="text-6xl mb-4">🚀</div>
-            <h1 className="text-4xl font-bold text-gray-900 mb-2">Start New Inspection</h1>
-            <p className="text-lg text-gray-600">Select a room to begin AI-guided inspection with NAVI</p>
+            <h1 className="text-4xl font-bold text-foreground mb-2">Start New Inspection</h1>
+            <p className="text-lg text-muted-foreground">Select a room to begin AI-guided inspection with NAVI</p>
           </div>
 
           {/* Form */}
@@ -155,28 +192,67 @@ export default function NewInspection() {
             
             {/* University Selection */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">
+              <label className="block text-sm font-bold text-foreground mb-2">
                 Select University *
               </label>
               <select
                 value={formData.universityId}
                 onChange={(e) => setFormData({...formData, universityId: e.target.value})}
                 required
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg"
+                className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-lg bg-background text-foreground"
               >
                 <option value="">-- Choose University --</option>
                 {universities.map(uni => (
                   <option key={uni.id} value={uni.id}>
-                    {uni.name} - {uni.location}
+                    {uni.name} - {uni.location} ({uni.total_rooms || 0} rooms)
                   </option>
                 ))}
               </select>
             </div>
 
+            {/* Total Rooms to Inspect */}
+            {selectedUniversity && (
+              <div>
+                <label className="block text-sm font-bold text-foreground mb-2">
+                  Number of Rooms to Inspect * 
+                  <span className="font-normal text-muted-foreground ml-2">
+                    (Total: {selectedUniversity.total_rooms || 'N/A'} rooms)
+                  </span>
+                </label>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                  {getRoomCountOptions().map(count => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => setFormData({...formData, totalRoomsToInspect: count})}
+                      className={`py-3 rounded-lg font-bold text-lg transition-all ${
+                        formData.totalRoomsToInspect === count
+                          ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3">
+                  <label className="block text-xs text-muted-foreground mb-1">Or enter custom number:</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={selectedUniversity.total_rooms || 1000}
+                    value={formData.totalRoomsToInspect}
+                    onChange={(e) => setFormData({...formData, totalRoomsToInspect: parseInt(e.target.value) || 1})}
+                    className="w-full px-4 py-2 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary bg-background text-foreground"
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Room Number */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">
-                Room Number *
+              <label className="block text-sm font-bold text-foreground mb-2">
+                Starting Room Number *
               </label>
               <input
                 type="text"
@@ -184,37 +260,37 @@ export default function NewInspection() {
                 onChange={(e) => setFormData({...formData, roomNumber: e.target.value})}
                 placeholder="e.g., 401, A-301, B-205"
                 required
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-lg"
+                className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
               />
             </div>
 
             {/* Block & Floor */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Block (Optional)</label>
+                <label className="block text-sm font-bold text-foreground mb-2">Block (Optional)</label>
                 <input
                   type="text"
                   value={formData.block}
                   onChange={(e) => setFormData({...formData, block: e.target.value})}
                   placeholder="e.g., A, B"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-lg"
+                  className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-gray-700 mb-2">Floor (Optional)</label>
+                <label className="block text-sm font-bold text-foreground mb-2">Floor (Optional)</label>
                 <input
                   type="number"
                   value={formData.floor}
                   onChange={(e) => setFormData({...formData, floor: e.target.value})}
                   placeholder="e.g., 1, 2"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-lg"
+                  className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
                 />
               </div>
             </div>
 
             {/* Sharing Type */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3">
+              <label className="block text-sm font-bold text-foreground mb-3">
                 Number of Sharing *
               </label>
               <div className="grid grid-cols-4 gap-3">
@@ -225,8 +301,8 @@ export default function NewInspection() {
                     onClick={() => setFormData({...formData, sharing: num})}
                     className={`py-4 rounded-lg font-bold text-lg transition-all ${
                       formData.sharing === num
-                        ? 'bg-blue-600 text-white shadow-lg scale-105'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
                     }`}
                   >
                     {num}-Sharing
@@ -237,7 +313,7 @@ export default function NewInspection() {
 
             {/* AC Type */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3">
+              <label className="block text-sm font-bold text-foreground mb-3">
                 Air Conditioning *
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -246,8 +322,8 @@ export default function NewInspection() {
                   onClick={() => setFormData({...formData, hasAC: true})}
                   className={`py-4 rounded-lg font-bold text-lg transition-all ${
                     formData.hasAC === true
-                      ? 'bg-blue-600 text-white shadow-lg scale-105'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
                   }`}
                 >
                   ❄️ AC Room
@@ -257,8 +333,8 @@ export default function NewInspection() {
                   onClick={() => setFormData({...formData, hasAC: false})}
                   className={`py-4 rounded-lg font-bold text-lg transition-all ${
                     formData.hasAC === false
-                      ? 'bg-blue-600 text-white shadow-lg scale-105'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
                   }`}
                 >
                   🌀 Non-AC
@@ -268,7 +344,7 @@ export default function NewInspection() {
 
             {/* Hostel Type */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3">
+              <label className="block text-sm font-bold text-foreground mb-3">
                 Hostel Type *
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -277,8 +353,8 @@ export default function NewInspection() {
                   onClick={() => setFormData({...formData, hostelType: 'boys'})}
                   className={`py-4 rounded-lg font-bold text-lg transition-all ${
                     formData.hostelType === 'boys'
-                      ? 'bg-blue-600 text-white shadow-lg scale-105'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
                   }`}
                 >
                   👨 Boys Hostel
@@ -288,8 +364,8 @@ export default function NewInspection() {
                   onClick={() => setFormData({...formData, hostelType: 'girls'})}
                   className={`py-4 rounded-lg font-bold text-lg transition-all ${
                     formData.hostelType === 'girls'
-                      ? 'bg-blue-600 text-white shadow-lg scale-105'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
                   }`}
                 >
                   👩 Girls Hostel
@@ -299,27 +375,40 @@ export default function NewInspection() {
 
             {/* Room Info Card */}
             {isFormComplete() && (
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-6">
-                <h3 className="font-bold text-gray-900 mb-3">📋 Room Configuration Preview</h3>
+              <div className="bg-primary/5 border-2 border-primary/20 rounded-xl p-6">
+                <h3 className="font-bold text-foreground mb-3">📋 Inspection Configuration Preview</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-600">Room Number:</span>
-                    <span className="font-bold text-gray-900">{formData.roomNumber}</span>
+                    <span className="text-muted-foreground">University:</span>
+                    <span className="font-bold text-foreground">{selectedUniversity?.name}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-600">Type:</span>
-                    <span className="font-bold text-gray-900">{getRoomType()}</span>
+                    <span className="text-muted-foreground">Rooms to Inspect:</span>
+                    <span className="font-bold text-primary">{formData.totalRoomsToInspect} rooms</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-600">Hostel:</span>
-                    <span className="font-bold text-gray-900">{formData.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</span>
+                    <span className="text-muted-foreground">Starting Room:</span>
+                    <span className="font-bold text-foreground">{formData.roomNumber}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Type:</span>
+                    <span className="font-bold text-foreground">{getRoomType()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Hostel:</span>
+                    <span className="font-bold text-foreground">{formData.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</span>
                   </div>
                   {formData.floor && (
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Floor:</span>
-                      <span className="font-bold text-gray-900">{formData.floor}</span>
+                      <span className="text-muted-foreground">Floor:</span>
+                      <span className="font-bold text-foreground">{formData.floor}</span>
                     </div>
                   )}
+                </div>
+                <div className="mt-4 pt-4 border-t border-border">
+                  <p className="text-xs text-muted-foreground">
+                    Score will be calculated out of {formData.totalRoomsToInspect} rooms
+                  </p>
                 </div>
               </div>
             )}
@@ -328,7 +417,7 @@ export default function NewInspection() {
             <Button
               onClick={handleStartInspection}
               disabled={!isFormComplete() || loading}
-              className="w-full py-6 text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-xl disabled:opacity-50"
+              className="w-full py-6 text-xl font-bold shadow-xl disabled:opacity-50"
             >
               {loading ? (
                 <>⏳ Starting Inspection...</>
@@ -337,7 +426,7 @@ export default function NewInspection() {
               )}
             </Button>
 
-            <p className="text-center text-sm text-gray-500">
+            <p className="text-center text-sm text-muted-foreground">
               NAVI will guide you through each inspection point using voice commands
             </p>
           </div>
@@ -345,20 +434,20 @@ export default function NewInspection() {
 
         {/* Info Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-xl shadow-lg p-6 text-center">
+          <div className="bg-card rounded-xl shadow-lg p-6 text-center border">
             <div className="text-4xl mb-2">🎤</div>
-            <h3 className="font-bold text-gray-900 mb-1">Voice Guided</h3>
-            <p className="text-sm text-gray-600">Hands-free inspection with AI assistant</p>
+            <h3 className="font-bold text-foreground mb-1">Voice Guided</h3>
+            <p className="text-sm text-muted-foreground">Hands-free inspection with AI assistant</p>
           </div>
-          <div className="bg-white rounded-xl shadow-lg p-6 text-center">
+          <div className="bg-card rounded-xl shadow-lg p-6 text-center border">
             <div className="text-4xl mb-2">📸</div>
-            <h3 className="font-bold text-gray-900 mb-1">Photo Evidence</h3>
-            <p className="text-sm text-gray-600">Capture issues automatically</p>
+            <h3 className="font-bold text-foreground mb-1">Photo Evidence</h3>
+            <p className="text-sm text-muted-foreground">Capture issues automatically</p>
           </div>
-          <div className="bg-white rounded-xl shadow-lg p-6 text-center">
+          <div className="bg-card rounded-xl shadow-lg p-6 text-center border">
             <div className="text-4xl mb-2">⚡</div>
-            <h3 className="font-bold text-gray-900 mb-1">Fast & Easy</h3>
-            <p className="text-sm text-gray-600">Complete in under 5 minutes</p>
+            <h3 className="font-bold text-foreground mb-1">Progress Tracking</h3>
+            <p className="text-sm text-muted-foreground">Score out of {formData.totalRoomsToInspect || 'N'} rooms</p>
           </div>
         </div>
       </div>
