@@ -315,11 +315,6 @@ export default function InspectorDashboard() {
               )}
             </div>
           </div>
-          
-          <div className="flex justify-between text-sm text-blue-100">
-            <span>{progressPercent}% Complete</span>
-            <span>Avg: {avgTimePerRoom} min/room • Est. remaining: {estimatedTimeLeft}</span>
-          </div>
         </div>
 
         {/* UNIVERSITY ASSIGNMENTS */}
