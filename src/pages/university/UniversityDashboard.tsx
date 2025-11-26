@@ -35,6 +35,8 @@ export default function UniversityDashboard() {
     minorIssueRooms: 0,
     criticalRooms: 0,
     avgScore: 0,
+    overallReadiness: 0, // % of total rooms that are ready (90%+)
+    inspectionProgress: 0, // % of rooms inspected
     openingDate: null as Date | null
   });
   const [topIssues, setTopIssues] = useState<RoomIssue[]>([]);
@@ -158,13 +160,21 @@ export default function UniversityDashboard() {
       const minorIssueRooms = inspectedRooms.filter(([_, score]) => score >= 70 && score < 90).length;
       const criticalRooms = inspectedRooms.filter(([_, score]) => score < 70).length;
 
+      const totalRoomsCount = uniData?.total_rooms || roomsData?.length || 0;
+      // Overall readiness = % of TOTAL rooms that are ready (90%+)
+      const overallReadiness = totalRoomsCount > 0 ? Math.round((readyRooms / totalRoomsCount) * 100) : 0;
+      // Inspection progress = % of rooms inspected
+      const inspectionProgress = totalRoomsCount > 0 ? Math.round((inspectedRooms.length / totalRoomsCount) * 100) : 0;
+
       setStats({
-        totalRooms: uniData?.total_rooms || roomsData?.length || 0,
+        totalRooms: totalRoomsCount,
         inspectedRooms: inspectedRooms.length,
         readyRooms,
         minorIssueRooms,
         criticalRooms,
         avgScore,
+        overallReadiness,
+        inspectionProgress,
         openingDate: uniData?.opening_date ? new Date(uniData.opening_date) : null
       });
 
@@ -251,15 +261,15 @@ export default function UniversityDashboard() {
   };
 
   const getStatusColor = () => {
-    if (stats.avgScore >= 90) return 'border-success';
-    if (stats.avgScore >= 70) return 'border-warning';
+    if (stats.overallReadiness >= 90) return 'border-success';
+    if (stats.overallReadiness >= 50) return 'border-warning';
     return 'border-destructive';
   };
 
   const getStatusBadge = () => {
-    if (stats.avgScore >= 90) return <Badge className="bg-success text-success-foreground">Ready</Badge>;
-    if (stats.avgScore >= 70) return <Badge className="bg-warning text-warning-foreground">At Risk - Action Required</Badge>;
-    return <Badge className="bg-destructive text-destructive-foreground">Critical - Urgent Action</Badge>;
+    if (stats.overallReadiness >= 90) return <Badge className="bg-success text-success-foreground">Ready</Badge>;
+    if (stats.overallReadiness >= 50) return <Badge className="bg-warning text-warning-foreground">In Progress</Badge>;
+    return <Badge className="bg-destructive text-destructive-foreground">Needs Attention</Badge>;
   };
 
   const getDaysRemaining = () => {
@@ -304,24 +314,53 @@ export default function UniversityDashboard() {
           </Button>
         </div>
 
-        {/* Overall Readiness Score */}
+        {/* Overall Readiness Score - based on ready rooms / total rooms */}
         <Card className={`border-2 ${getStatusColor()}`}>
           <CardContent className="pt-6">
-            <div className="text-center">
-              <div className={`mb-2 text-6xl font-bold ${stats.avgScore >= 90 ? 'text-success' : stats.avgScore >= 70 ? 'text-warning' : 'text-destructive'}`}>
-                {stats.avgScore > 0 ? `${stats.avgScore}%` : 'N/A'}
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Overall Readiness */}
+              <div className="text-center">
+                <div className={`mb-2 text-6xl font-bold ${stats.overallReadiness >= 90 ? 'text-success' : stats.overallReadiness >= 50 ? 'text-warning' : 'text-destructive'}`}>
+                  {stats.overallReadiness}%
+                </div>
+                <p className="text-lg font-medium">Overall Readiness</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {stats.readyRooms} of {stats.totalRooms} rooms ready (90%+ score)
+                </p>
+                {getStatusBadge()}
+                <div className="mt-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Target: 90% rooms ready</span>
+                    <span className="font-medium">
+                      {stats.overallReadiness >= 90 ? 'Target achieved!' : `${90 - stats.overallReadiness}% to go`}
+                    </span>
+                  </div>
+                  <Progress value={stats.overallReadiness} className="h-2" />
+                </div>
               </div>
-              <p className="text-lg font-medium">Overall Readiness</p>
-              {stats.avgScore > 0 && getStatusBadge()}
-            </div>
-            <div className="mt-6 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Target: 90%</span>
-                <span className="font-medium">
-                  {stats.avgScore >= 90 ? 'Target achieved!' : `${90 - stats.avgScore}% to go`}
-                </span>
+
+              {/* Inspection Progress */}
+              <div className="text-center border-l pl-6">
+                <div className={`mb-2 text-6xl font-bold ${stats.inspectionProgress >= 90 ? 'text-success' : stats.inspectionProgress >= 50 ? 'text-warning' : 'text-muted-foreground'}`}>
+                  {stats.inspectionProgress}%
+                </div>
+                <p className="text-lg font-medium">Inspection Progress</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {stats.inspectedRooms} of {stats.totalRooms} rooms inspected
+                </p>
+                {stats.inspectedRooms > 0 && (
+                  <Badge variant="outline" className="mt-2">
+                    Avg. Score: {stats.avgScore}%
+                  </Badge>
+                )}
+                <div className="mt-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Inspections completed</span>
+                    <span className="font-medium">{stats.inspectedRooms} / {stats.totalRooms}</span>
+                  </div>
+                  <Progress value={stats.inspectionProgress} className="h-2" />
+                </div>
               </div>
-              <Progress value={stats.avgScore} className="h-2" />
             </div>
           </CardContent>
         </Card>
