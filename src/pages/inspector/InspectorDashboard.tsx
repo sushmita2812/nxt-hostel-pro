@@ -321,7 +321,7 @@ export default function InspectorDashboard() {
         <div className="mb-8">
           <h3 className="text-xl font-bold text-gray-900 mb-4">📊 University Assignments</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {universities.map(uni => {
+                {universities.map(uni => {
               const uniProgress = uni.assigned_rooms > 0 ? Math.round((uni.completed_rooms / uni.assigned_rooms) * 100) : 0;
               return (
                 <div 
@@ -336,21 +336,32 @@ export default function InspectorDashboard() {
                       <h4 className="font-bold text-gray-900 text-lg">{uni.name}</h4>
                       <p className="text-sm text-gray-500">📍 {uni.location}</p>
                     </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openEditModal(uni);
-                      }}
-                      className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                      title="Modify room assignment"
-                    >
-                      <Settings className="w-5 h-5 text-gray-500" />
-                    </button>
+                  </div>
+                  
+                  {/* Big Assigned Rooms Display with Edit Button */}
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 mb-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500 uppercase font-semibold">Assigned Rooms</p>
+                        <p className="text-5xl font-bold text-blue-600">{uni.assigned_rooms}</p>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditModal(uni);
+                        }}
+                        className="flex flex-col items-center gap-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shadow-lg"
+                        title="Modify room assignment"
+                      >
+                        <Settings className="w-6 h-6" />
+                        <span className="text-xs font-semibold">Edit</span>
+                      </button>
+                    </div>
                   </div>
                   
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-3xl font-bold text-blue-600">
-                      {uni.completed_rooms}/{uni.assigned_rooms}
+                    <span className="text-2xl font-bold text-green-600">
+                      {uni.completed_rooms} <span className="text-sm text-gray-500 font-normal">completed</span>
                     </span>
                     <span className={`text-sm font-semibold px-2 py-1 rounded ${
                       uniProgress >= 100 ? 'bg-green-100 text-green-700' :
@@ -373,7 +384,7 @@ export default function InspectorDashboard() {
                   </div>
                   
                   <p className="text-xs text-gray-500 mt-2">
-                    Max rooms: {uni.total_rooms} | Assigned: {uni.assigned_rooms}
+                    Max rooms available: {uni.total_rooms}
                   </p>
                 </div>
               );
@@ -730,25 +741,88 @@ export default function InspectorDashboard() {
       </main>
 
       {/* Edit Room Assignment Modal */}
-      <Dialog open={!!editingUniversity} onOpenChange={() => setEditingUniversity(null)}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog open={!!editingUniversity} onOpenChange={(open) => !open && setEditingUniversity(null)}>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Modify Room Assignment</DialogTitle>
+            <DialogTitle className="text-xl">Modify Room Assignment</DialogTitle>
           </DialogHeader>
           
           {editingUniversity && (
             <div className="space-y-6 py-4">
-              <div className="bg-blue-50 rounded-lg p-4">
-                <h4 className="font-bold text-blue-900">{editingUniversity.name}</h4>
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
+                <h4 className="font-bold text-blue-900 text-lg">{editingUniversity.name}</h4>
                 <p className="text-sm text-blue-700">📍 {editingUniversity.location}</p>
-                <p className="text-xs text-blue-600 mt-1">Max available: {editingUniversity.total_rooms} rooms</p>
+                <p className="text-sm text-blue-600 mt-1">Maximum available: <strong>{editingUniversity.total_rooms}</strong> rooms</p>
+              </div>
+
+              {/* Primary Input - Type Directly */}
+              <div className="bg-gray-50 rounded-xl p-6">
+                <Label className="text-lg font-bold mb-4 block text-center">Enter Number of Rooms to Assign</Label>
+                <div className="flex items-center justify-center gap-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewAssignedRooms(prev => Math.max(1, prev - 10))}
+                    disabled={newAssignedRooms <= 10}
+                    className="h-14 w-14 text-xl"
+                  >
+                    -10
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewAssignedRooms(prev => Math.max(1, prev - 1))}
+                    disabled={newAssignedRooms <= 1}
+                    className="h-14 w-14"
+                  >
+                    <Minus className="w-6 h-6" />
+                  </Button>
+                  
+                  <Input
+                    type="number"
+                    min={1}
+                    max={editingUniversity.total_rooms}
+                    value={newAssignedRooms}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value) || 0;
+                      setNewAssignedRooms(Math.max(0, Math.min(editingUniversity.total_rooms, val)));
+                    }}
+                    className="text-center text-4xl font-bold w-32 h-20 border-2 border-blue-300 focus:border-blue-500"
+                  />
+                  
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewAssignedRooms(prev => Math.min(editingUniversity.total_rooms, prev + 1))}
+                    disabled={newAssignedRooms >= editingUniversity.total_rooms}
+                    className="h-14 w-14"
+                  >
+                    <Plus className="w-6 h-6" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewAssignedRooms(prev => Math.min(editingUniversity.total_rooms, prev + 10))}
+                    disabled={newAssignedRooms >= editingUniversity.total_rooms - 9}
+                    className="h-14 w-14 text-xl"
+                  >
+                    +10
+                  </Button>
+                </div>
+                <p className="text-center text-sm text-gray-500 mt-3">
+                  Type directly or use buttons to adjust
+                </p>
               </div>
 
               {/* Quick selection buttons */}
               <div>
                 <Label className="text-sm font-medium mb-2 block">Quick Select</Label>
                 <div className="flex flex-wrap gap-2">
-                  {quickOptions.filter(opt => opt <= editingUniversity.total_rooms).map(num => (
+                  {[10, 20, 30, 40, 50, 75, 100, 150, 200].filter(opt => opt <= editingUniversity.total_rooms).map(num => (
                     <Button
                       key={num}
                       type="button"
@@ -759,59 +833,32 @@ export default function InspectorDashboard() {
                       {num}
                     </Button>
                   ))}
-                </div>
-              </div>
-
-              {/* Manual input with +/- buttons */}
-              <div>
-                <Label className="text-sm font-medium mb-2 block">Custom Number</Label>
-                <div className="flex items-center gap-3">
                   <Button
                     type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setNewAssignedRooms(prev => Math.max(1, prev - 1))}
-                    disabled={newAssignedRooms <= 1}
+                    variant={newAssignedRooms === editingUniversity.total_rooms ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setNewAssignedRooms(editingUniversity.total_rooms)}
                   >
-                    <Minus className="w-4 h-4" />
-                  </Button>
-                  
-                  <Input
-                    type="number"
-                    min={1}
-                    max={editingUniversity.total_rooms}
-                    value={newAssignedRooms}
-                    onChange={(e) => setNewAssignedRooms(Math.max(1, Math.min(editingUniversity.total_rooms, parseInt(e.target.value) || 1)))}
-                    className="text-center text-lg font-bold w-24"
-                  />
-                  
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setNewAssignedRooms(prev => Math.min(editingUniversity.total_rooms, prev + 1))}
-                    disabled={newAssignedRooms >= editingUniversity.total_rooms}
-                  >
-                    <Plus className="w-4 h-4" />
+                    All ({editingUniversity.total_rooms})
                   </Button>
                 </div>
               </div>
 
               {/* Info */}
-              <div className="bg-muted rounded-lg p-3">
-                <p className="text-sm text-muted-foreground">
-                  <strong>Note:</strong> Changing the assignment will update progress tracking. 
-                  Currently completed: {editingUniversity.completed_rooms} rooms.
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                <p className="text-sm text-yellow-800">
+                  <strong>📊 Progress Info:</strong> Currently completed {editingUniversity.completed_rooms} rooms. 
+                  Changing assignment will update your progress percentage.
                 </p>
               </div>
 
               {/* Action buttons */}
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setEditingUniversity(null)}>
+              <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" size="lg" onClick={() => setEditingUniversity(null)}>
                   Cancel
                 </Button>
-                <Button onClick={handleSaveAssignment}>
-                  Save Changes
+                <Button size="lg" onClick={handleSaveAssignment} className="px-8">
+                  Save Assignment
                 </Button>
               </div>
             </div>
