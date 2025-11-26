@@ -24,8 +24,9 @@ serve(async (req) => {
 
     console.log('Processing audio with Gemini API...');
 
+    // Using gemini-2.5-flash-lite for faster transcription
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: {
@@ -35,7 +36,7 @@ serve(async (req) => {
           contents: [{
             parts: [
               {
-                text: 'Transcribe the following audio to text. Return only the transcribed text, nothing else.'
+                text: 'Transcribe this audio. Return only the text, nothing else.'
               },
               {
                 inlineData: {
@@ -44,7 +45,11 @@ serve(async (req) => {
                 }
               }
             ]
-          }]
+          }],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 1024
+          }
         }),
       }
     );
