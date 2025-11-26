@@ -14,7 +14,7 @@ interface UniversityAssignment {
   name: string;
   location: string;
   total_rooms: number;
-  assigned_rooms: number;
+  nxtwave_assigned_rooms: number;
   completed_rooms: number;
   opening_date: string | null;
 }
@@ -47,10 +47,10 @@ export default function InspectorDashboard() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       
-      // Fetch all universities
+      // Fetch all universities with nxtwave_assigned_rooms
       const { data: allUniversities, error: uniError } = await supabase
         .from('universities')
-        .select('*')
+        .select('id, name, location, total_rooms, nxtwave_assigned_rooms, opening_date')
         .order('name');
 
       if (uniError) throw uniError;
@@ -113,21 +113,17 @@ export default function InspectorDashboard() {
 
       setInspections(processedInspections);
 
-      // Load saved room assignments from localStorage
-      const savedAssignments = JSON.parse(localStorage.getItem(`inspector_assignments_${user?.id}`) || '{}');
-
-      // Calculate per-university stats
+      // Calculate per-university stats using nxtwave_assigned_rooms from database
       const universityStats: UniversityAssignment[] = (allUniversities || []).map(uni => {
         const uniInspections = processedInspections.filter(i => i.university_id === uni.id);
         const completedRooms = uniInspections.filter(i => i.status === 'submitted' || i.status === 'approved').length;
-        const assignedRooms = savedAssignments[uni.id] || uni.total_rooms;
         
         return {
           id: uni.id,
           name: uni.name,
           location: uni.location,
           total_rooms: uni.total_rooms,
-          assigned_rooms: assignedRooms,
+          nxtwave_assigned_rooms: (uni as any).nxtwave_assigned_rooms || 0,
           completed_rooms: completedRooms,
           opening_date: uni.opening_date,
         };
@@ -137,7 +133,7 @@ export default function InspectorDashboard() {
 
       // Set selected university (first one with assignments or most recent)
       if (universityStats.length > 0) {
-        const activeUni = universityStats.find(u => u.assigned_rooms > 0) || universityStats[0];
+        const activeUni = universityStats.find(u => u.nxtwave_assigned_rooms > 0) || universityStats[0];
         setSelectedUniversity(activeUni);
       }
 
@@ -162,31 +158,40 @@ export default function InspectorDashboard() {
     }
   };
 
-  const handleSaveAssignment = () => {
+  const handleSaveAssignment = async () => {
     if (!editingUniversity || !user) return;
 
-    const savedAssignments = JSON.parse(localStorage.getItem(`inspector_assignments_${user.id}`) || '{}');
-    savedAssignments[editingUniversity.id] = newAssignedRooms;
-    localStorage.setItem(`inspector_assignments_${user.id}`, JSON.stringify(savedAssignments));
+    try {
+      // Save to database
+      const { error } = await supabase
+        .from('universities')
+        .update({ nxtwave_assigned_rooms: newAssignedRooms })
+        .eq('id', editingUniversity.id);
 
-    // Update state
-    setUniversities(prev => prev.map(u => 
-      u.id === editingUniversity.id 
-        ? { ...u, assigned_rooms: newAssignedRooms }
-        : u
-    ));
+      if (error) throw error;
 
-    if (selectedUniversity?.id === editingUniversity.id) {
-      setSelectedUniversity(prev => prev ? { ...prev, assigned_rooms: newAssignedRooms } : null);
+      // Update state
+      setUniversities(prev => prev.map(u => 
+        u.id === editingUniversity.id 
+          ? { ...u, nxtwave_assigned_rooms: newAssignedRooms }
+          : u
+      ));
+
+      if (selectedUniversity?.id === editingUniversity.id) {
+        setSelectedUniversity(prev => prev ? { ...prev, nxtwave_assigned_rooms: newAssignedRooms } : null);
+      }
+
+      toast.success(`NxtWave room assignment updated to ${newAssignedRooms} for ${editingUniversity.name}`);
+      setEditingUniversity(null);
+    } catch (error: any) {
+      toast.error('Failed to update room assignment');
+      console.error(error);
     }
-
-    toast.success(`Room assignment updated to ${newAssignedRooms} for ${editingUniversity.name}`);
-    setEditingUniversity(null);
   };
 
   const openEditModal = (uni: UniversityAssignment) => {
     setEditingUniversity(uni);
-    setNewAssignedRooms(uni.assigned_rooms);
+    setNewAssignedRooms(uni.nxtwave_assigned_rooms);
   };
 
   const handleLogout = async () => {
@@ -220,8 +225,8 @@ export default function InspectorDashboard() {
   const criticalCount = inspections.filter(i => i.critical_issues_count > 0).length;
   const readyCount = inspections.filter(i => i.overall_score >= 90).length;
 
-  // Calculate totals across all universities
-  const totalAssigned = universities.reduce((sum, u) => sum + u.assigned_rooms, 0);
+  // Calculate totals across all universities (using nxtwave_assigned_rooms)
+  const totalAssigned = universities.reduce((sum, u) => sum + u.nxtwave_assigned_rooms, 0);
   const totalCompleted = universities.reduce((sum, u) => sum + u.completed_rooms, 0);
   const pendingRooms = totalAssigned - totalCompleted;
 
@@ -322,7 +327,7 @@ export default function InspectorDashboard() {
           <h3 className="text-xl font-bold text-gray-900 mb-4">📊 University Assignments</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {universities.map(uni => {
-              const uniProgress = uni.assigned_rooms > 0 ? Math.round((uni.completed_rooms / uni.assigned_rooms) * 100) : 0;
+              const uniProgress = uni.nxtwave_assigned_rooms > 0 ? Math.round((uni.completed_rooms / uni.nxtwave_assigned_rooms) * 100) : 0;
               return (
                 <div 
                   key={uni.id}
@@ -342,8 +347,8 @@ export default function InspectorDashboard() {
                   <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 mb-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-xs text-gray-500 uppercase font-semibold">Assigned Rooms</p>
-                        <p className="text-5xl font-bold text-blue-600">{uni.assigned_rooms}</p>
+                        <p className="text-xs text-gray-500 uppercase font-semibold">NxtWave Assigned Rooms</p>
+                        <p className="text-5xl font-bold text-blue-600">{uni.nxtwave_assigned_rooms}</p>
                       </div>
                       <button
                         onClick={(e) => {
@@ -478,7 +483,7 @@ export default function InspectorDashboard() {
                     : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                {uni.name} ({uni.completed_rooms}/{uni.assigned_rooms})
+                {uni.name} ({uni.completed_rooms}/{uni.nxtwave_assigned_rooms})
               </button>
             ))}
           </div>
@@ -752,19 +757,19 @@ export default function InspectorDashboard() {
               <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
                 <h4 className="font-bold text-blue-900 text-lg">{editingUniversity.name}</h4>
                 <p className="text-sm text-blue-700">📍 {editingUniversity.location}</p>
-                <p className="text-sm text-blue-600 mt-1">Maximum available: <strong>{editingUniversity.total_rooms}</strong> rooms</p>
+                <p className="text-sm text-blue-600 mt-1">Total university rooms: <strong>{editingUniversity.total_rooms}</strong></p>
               </div>
 
               {/* Primary Input - Type Directly */}
               <div className="bg-gray-50 rounded-xl p-6">
-                <Label className="text-lg font-bold mb-4 block text-center">Enter Number of Rooms to Assign</Label>
+                <Label className="text-lg font-bold mb-4 block text-center">NxtWave Assigned Rooms</Label>
                 <div className="flex items-center justify-center gap-4">
                   <Button
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewAssignedRooms(prev => Math.max(1, prev - 10))}
-                    disabled={newAssignedRooms <= 10}
+                    onClick={() => setNewAssignedRooms(prev => Math.max(0, prev - 10))}
+                    disabled={newAssignedRooms < 10}
                     className="h-14 w-14 text-xl"
                   >
                     -10
@@ -773,8 +778,8 @@ export default function InspectorDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewAssignedRooms(prev => Math.max(1, prev - 1))}
-                    disabled={newAssignedRooms <= 1}
+                    onClick={() => setNewAssignedRooms(prev => Math.max(0, prev - 1))}
+                    disabled={newAssignedRooms < 1}
                     className="h-14 w-14"
                   >
                     <Minus className="w-6 h-6" />
@@ -782,12 +787,11 @@ export default function InspectorDashboard() {
                   
                   <Input
                     type="number"
-                    min={1}
-                    max={editingUniversity.total_rooms}
+                    min={0}
                     value={newAssignedRooms}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      setNewAssignedRooms(Math.max(0, Math.min(editingUniversity.total_rooms, val)));
+                      setNewAssignedRooms(Math.max(0, val));
                     }}
                     className="text-center text-4xl font-bold w-32 h-20 border-2 border-blue-300 focus:border-blue-500"
                   />
@@ -796,8 +800,7 @@ export default function InspectorDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewAssignedRooms(prev => Math.min(editingUniversity.total_rooms, prev + 1))}
-                    disabled={newAssignedRooms >= editingUniversity.total_rooms}
+                    onClick={() => setNewAssignedRooms(prev => prev + 1)}
                     className="h-14 w-14"
                   >
                     <Plus className="w-6 h-6" />
@@ -806,15 +809,14 @@ export default function InspectorDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewAssignedRooms(prev => Math.min(editingUniversity.total_rooms, prev + 10))}
-                    disabled={newAssignedRooms >= editingUniversity.total_rooms - 9}
+                    onClick={() => setNewAssignedRooms(prev => prev + 10)}
                     className="h-14 w-14 text-xl"
                   >
                     +10
                   </Button>
                 </div>
                 <p className="text-center text-sm text-gray-500 mt-3">
-                  Type directly or use buttons to adjust
+                  Enter the number of rooms assigned by the university to NxtWave students
                 </p>
               </div>
 
@@ -822,7 +824,7 @@ export default function InspectorDashboard() {
               <div>
                 <Label className="text-sm font-medium mb-2 block">Quick Select</Label>
                 <div className="flex flex-wrap gap-2">
-                  {[10, 20, 30, 40, 50, 75, 100, 150, 200].filter(opt => opt <= editingUniversity.total_rooms).map(num => (
+                  {[10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300].map(num => (
                     <Button
                       key={num}
                       type="button"
@@ -833,22 +835,14 @@ export default function InspectorDashboard() {
                       {num}
                     </Button>
                   ))}
-                  <Button
-                    type="button"
-                    variant={newAssignedRooms === editingUniversity.total_rooms ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setNewAssignedRooms(editingUniversity.total_rooms)}
-                  >
-                    All ({editingUniversity.total_rooms})
-                  </Button>
                 </div>
               </div>
 
               {/* Info */}
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
                 <p className="text-sm text-yellow-800">
-                  <strong>📊 Progress Info:</strong> Currently completed {editingUniversity.completed_rooms} rooms. 
-                  Changing assignment will update your progress percentage.
+                  <strong>📊 Info:</strong> Currently completed {editingUniversity.completed_rooms} rooms. 
+                  Progress and average scoring will be calculated based on this assigned count.
                 </p>
               </div>
 

@@ -273,6 +273,7 @@ export type Database = {
           id: string
           location: string
           name: string
+          nxtwave_assigned_rooms: number | null
           opening_date: string | null
           total_rooms: number
           updated_at: string
@@ -285,6 +286,7 @@ export type Database = {
           id?: string
           location: string
           name: string
+          nxtwave_assigned_rooms?: number | null
           opening_date?: string | null
           total_rooms?: number
           updated_at?: string
@@ -297,6 +299,7 @@ export type Database = {
           id?: string
           location?: string
           name?: string
+          nxtwave_assigned_rooms?: number | null
           opening_date?: string | null
           total_rooms?: number
           updated_at?: string
