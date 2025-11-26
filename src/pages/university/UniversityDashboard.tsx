@@ -4,11 +4,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Download, AlertCircle, Calendar, CheckCircle2, Loader2, Eye, ImageIcon } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Download, AlertCircle, Calendar, CheckCircle2, Loader2, Eye, ImageIcon, Settings, Plus, Minus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 
 interface RoomIssue {
   id: string;
@@ -35,6 +39,9 @@ export default function UniversityDashboard() {
   });
   const [topIssues, setTopIssues] = useState<RoomIssue[]>([]);
   const [recentInspections, setRecentInspections] = useState<any[]>([]);
+  const [editTotalRoomsOpen, setEditTotalRoomsOpen] = useState(false);
+  const [newTotalRooms, setNewTotalRooms] = useState(0);
+  const [savingTotalRooms, setSavingTotalRooms] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -166,6 +173,35 @@ export default function UniversityDashboard() {
     }
   };
 
+  const handleSaveTotalRooms = async () => {
+    if (!university) return;
+    
+    setSavingTotalRooms(true);
+    try {
+      const { error } = await supabase
+        .from('universities')
+        .update({ total_rooms: newTotalRooms })
+        .eq('id', university.id);
+
+      if (error) throw error;
+
+      setUniversity((prev: any) => ({ ...prev, total_rooms: newTotalRooms }));
+      setStats(prev => ({ ...prev, totalRooms: newTotalRooms }));
+      toast.success(`Total rooms updated to ${newTotalRooms}`);
+      setEditTotalRoomsOpen(false);
+    } catch (error: any) {
+      toast.error('Failed to update total rooms');
+      console.error(error);
+    } finally {
+      setSavingTotalRooms(false);
+    }
+  };
+
+  const openEditTotalRooms = () => {
+    setNewTotalRooms(stats.totalRooms);
+    setEditTotalRoomsOpen(true);
+  };
+
   const getStatusColor = () => {
     if (stats.avgScore >= 90) return 'border-success';
     if (stats.avgScore >= 70) return 'border-warning';
@@ -244,9 +280,20 @@ export default function UniversityDashboard() {
 
         {/* Status Breakdown */}
         <div className="grid gap-4 md:grid-cols-4">
-          <Card>
+          <Card className="relative">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Total Rooms</CardTitle>
+              <CardTitle className="text-sm font-medium flex items-center justify-between">
+                Total Rooms
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={openEditTotalRooms}
+                  title="Edit total rooms"
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex items-baseline gap-2">
@@ -439,6 +486,112 @@ export default function UniversityDashboard() {
             </CardContent>
           </Card>
         )}
+
+        {/* Edit Total Rooms Modal */}
+        <Dialog open={editTotalRoomsOpen} onOpenChange={setEditTotalRoomsOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Edit Total Rooms</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-6 py-4">
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
+                <h4 className="font-bold text-blue-900 text-lg">{university?.name}</h4>
+                <p className="text-sm text-blue-700">📍 {university?.location}</p>
+              </div>
+
+              <div className="bg-gray-50 rounded-xl p-6">
+                <Label className="text-lg font-bold mb-4 block text-center">Total University Rooms</Label>
+                <div className="flex items-center justify-center gap-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewTotalRooms(prev => Math.max(0, prev - 10))}
+                    disabled={newTotalRooms < 10}
+                    className="h-14 w-14 text-xl"
+                  >
+                    -10
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewTotalRooms(prev => Math.max(0, prev - 1))}
+                    disabled={newTotalRooms < 1}
+                    className="h-14 w-14"
+                  >
+                    <Minus className="w-6 h-6" />
+                  </Button>
+                  
+                  <Input
+                    type="number"
+                    min={0}
+                    value={newTotalRooms}
+                    onChange={(e) => setNewTotalRooms(Math.max(0, parseInt(e.target.value) || 0))}
+                    className="text-center text-4xl font-bold w-32 h-20 border-2 border-blue-300 focus:border-blue-500"
+                  />
+                  
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewTotalRooms(prev => prev + 1)}
+                    className="h-14 w-14"
+                  >
+                    <Plus className="w-6 h-6" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewTotalRooms(prev => prev + 10)}
+                    className="h-14 w-14 text-xl"
+                  >
+                    +10
+                  </Button>
+                </div>
+                <p className="text-center text-sm text-gray-500 mt-3">
+                  Enter the total number of rooms in your university hostel
+                </p>
+              </div>
+
+              {/* Quick selection buttons */}
+              <div>
+                <Label className="text-sm font-medium mb-2 block">Quick Select</Label>
+                <div className="flex flex-wrap gap-2">
+                  {[50, 100, 150, 200, 250, 300, 400, 500].map(num => (
+                    <Button
+                      key={num}
+                      type="button"
+                      variant={newTotalRooms === num ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setNewTotalRooms(num)}
+                    >
+                      {num}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" onClick={() => setEditTotalRoomsOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSaveTotalRooms} disabled={savingTotalRooms}>
+                  {savingTotalRooms ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    'Save Changes'
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
