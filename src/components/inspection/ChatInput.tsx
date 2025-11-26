@@ -57,7 +57,12 @@ export function ChatInput({
         <div className="absolute bottom-20 left-4 bg-card rounded-2xl shadow-xl p-4 border animate-in slide-in-from-bottom-2">
           <div className="grid grid-cols-3 gap-4">
             <button
-              onClick={() => cameraInputRef.current?.click()}
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                cameraInputRef.current?.click();
+              }}
               className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-muted transition-colors"
             >
               <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
@@ -67,7 +72,12 @@ export function ChatInput({
             </button>
             
             <button
-              onClick={() => fileInputRef.current?.click()}
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
               className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-muted transition-colors"
             >
               <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center">
@@ -77,7 +87,12 @@ export function ChatInput({
             </button>
             
             <button
-              onClick={() => videoInputRef.current?.click()}
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                videoInputRef.current?.click();
+              }}
               className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-muted transition-colors"
             >
               <div className="w-12 h-12 rounded-full bg-purple-500/10 flex items-center justify-center">
@@ -88,6 +103,7 @@ export function ChatInput({
           </div>
           
           <button
+            type="button"
             onClick={() => setShowMediaOptions(false)}
             className="absolute -top-2 -right-2 w-6 h-6 bg-muted rounded-full flex items-center justify-center"
           >
