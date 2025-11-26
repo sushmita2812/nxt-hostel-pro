@@ -264,26 +264,50 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
     toast.loading('Generating inspection report...', { id: 'report' });
 
     try {
-      // Upload media files first
+      // Get room_id first
+      const { data: inspData } = await supabase
+        .from('inspections')
+        .select('room_id')
+        .eq('id', inspectionId)
+        .single();
+
+      const roomId = inspData?.room_id;
+
+      // Upload media files and save to inspection_media table
+      const uploadedMedia = [];
       for (const media of mediaFiles) {
         const fileName = `${inspectionId}/${Date.now()}_${media.file.name}`;
-        await supabase.storage
+        const { error: uploadError } = await supabase.storage
           .from('inspection-media')
           .upload(fileName, media.file);
+
+        if (!uploadError) {
+          // Save to inspection_media table
+          const { data: mediaRecord, error: mediaError } = await supabase
+            .from('inspection_media')
+            .insert({
+              inspection_id: inspectionId,
+              storage_path: fileName,
+              file_name: media.file.name,
+              media_type: media.type,
+              file_size: media.file.size,
+              metadata: { originalUrl: media.url }
+            })
+            .select()
+            .single();
+
+          if (!mediaError && mediaRecord) {
+            uploadedMedia.push(mediaRecord);
+          }
+        }
       }
 
       // Save issues to database
       for (const issue of issues) {
-        const roomData = await supabase
-          .from('inspections')
-          .select('room_id')
-          .eq('id', inspectionId)
-          .single();
-
-        if (roomData.data) {
+        if (roomId) {
           await supabase.from('issues').insert({
             inspection_id: inspectionId,
-            room_id: roomData.data.room_id,
+            room_id: roomId,
             title: issue.title,
             description: issue.description,
             severity: issue.severity,
@@ -293,13 +317,22 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
         }
       }
 
-      // Generate AI report
+      // Generate AI report with all conversation data
       const { data, error } = await supabase.functions.invoke('generate-inspection-report', {
         body: {
-          chatHistory: messages.map(m => ({ role: m.role, content: m.content })),
+          chatHistory: messages.map(m => ({ 
+            role: m.role, 
+            content: m.content,
+            hasMedia: !!m.mediaUrl,
+            mediaType: m.mediaType
+          })),
           roomInfo,
           issues,
-          mediaFiles: mediaFiles.map(m => ({ type: m.type }))
+          mediaFiles: uploadedMedia.map(m => ({ 
+            type: m.media_type,
+            path: m.storage_path,
+            name: m.file_name
+          }))
         }
       });
 
@@ -309,7 +342,7 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
       const overallScore = data?.report?.summary?.overallScore || 
         Math.max(0, 100 - (issues.length * 10));
 
-      // Serialize messages for JSON storage
+      // Serialize messages for JSON storage including media references
       const serializedMessages = messages.map(m => ({
         id: m.id,
         role: m.role,
@@ -329,6 +362,17 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
           submitted_at: new Date().toISOString()
         })
         .eq('id', inspectionId);
+
+      // Update room's latest score
+      if (roomId) {
+        await supabase
+          .from('rooms')
+          .update({ 
+            latest_score: overallScore,
+            current_status: overallScore >= 90 ? 'ready' : overallScore >= 70 ? 'needs_attention' : 'critical'
+          })
+          .eq('id', roomId);
+      }
 
       toast.dismiss('report');
       toast.success('Report generated successfully!');
