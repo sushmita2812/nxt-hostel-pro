@@ -91,17 +91,33 @@ export function InspectionChatView({ inspectionId, roomInfo }: InspectionChatVie
     try {
       setPlayingMessageId(messageId);
       
-      const { data, error } = await supabase.functions.invoke('text-to-speech', {
-        body: { text, voiceId: 'ZT9u07TYPVl83ejeLakq' }
-      });
-
-      if (error) throw error;
-
-      if (data?.audioContent && audioRef.current) {
-        audioRef.current.src = `data:audio/mpeg;base64,${data.audioContent}`;
-        audioRef.current.onended = () => setPlayingMessageId(null);
-        audioRef.current.onerror = () => setPlayingMessageId(null);
-        await audioRef.current.play();
+      // Use browser's built-in Speech Synthesis (free, no API needed)
+      if ('speechSynthesis' in window) {
+        // Cancel any ongoing speech
+        window.speechSynthesis.cancel();
+        
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+        
+        // Try to get a good English voice
+        const voices = window.speechSynthesis.getVoices();
+        const preferredVoice = voices.find(v => 
+          v.lang.startsWith('en') && (v.name.includes('Female') || v.name.includes('Samantha') || v.name.includes('Google'))
+        ) || voices.find(v => v.lang.startsWith('en'));
+        
+        if (preferredVoice) {
+          utterance.voice = preferredVoice;
+        }
+        
+        utterance.onend = () => setPlayingMessageId(null);
+        utterance.onerror = () => setPlayingMessageId(null);
+        
+        window.speechSynthesis.speak(utterance);
+      } else {
+        console.warn('Speech synthesis not supported');
+        setPlayingMessageId(null);
       }
     } catch (error) {
       console.error('Error playing audio:', error);
