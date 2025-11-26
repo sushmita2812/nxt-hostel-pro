@@ -1,4 +1,3 @@
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -18,36 +17,30 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) {
-      throw new Error('LOVABLE_API_KEY not configured');
+    const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
+    if (!GEMINI_API_KEY) {
+      throw new Error('GEMINI_API_KEY not configured');
     }
 
-    console.log('Processing audio with Lovable AI...');
+    console.log('Processing audio with Gemini API...');
 
-    // Use Lovable AI for speech-to-text with multimodal capabilities
     const response = await fetch(
-      'https://ai.gateway.lovable.dev/v1/chat/completions',
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${LOVABLE_API_KEY}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'google/gemini-2.5-flash',
-          messages: [{
-            role: 'user',
-            content: [
+          contents: [{
+            parts: [
               {
-                type: 'text',
                 text: 'Transcribe the following audio to text. Return only the transcribed text, nothing else.'
               },
               {
-                type: 'audio',
-                audio: {
-                  data: audioData,
-                  format: 'webm'
+                inlineData: {
+                  mimeType: 'audio/webm',
+                  data: audioData
                 }
               }
             ]
@@ -58,22 +51,19 @@ serve(async (req) => {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('Lovable AI error:', response.status, errorText);
+      console.error('Gemini API error:', response.status, errorText);
       
       if (response.status === 429) {
         throw new Error('Rate limit exceeded. Please wait a moment and try again.');
       }
-      if (response.status === 402) {
-        throw new Error('AI credits exhausted. Please add credits in Settings.');
-      }
       
-      throw new Error(`AI Gateway error: ${response.status}`);
+      throw new Error(`Gemini API error: ${response.status}`);
     }
 
     const result = await response.json();
-    console.log('Lovable AI response:', result);
+    console.log('Gemini API response:', JSON.stringify(result));
     
-    const transcription = result.choices?.[0]?.message?.content || '';
+    const transcription = result.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
     return new Response(
       JSON.stringify({ text: transcription.trim() }),
