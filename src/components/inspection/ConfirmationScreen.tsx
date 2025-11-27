@@ -63,14 +63,17 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
     const conditionCount = analysis.condition_issues?.length || 0;
     const totalItems = discrepancyCount + conditionCount;
 
-    const confirmedCount = Object.keys(confirmations).length;
-    
-    // Require photos for ALL issues (both discrepancies and condition_issues)
+    // Every discrepancy must be explicitly confirmed (YES/NO or exact count)
+    const allDiscrepanciesConfirmed = Array.from({ length: discrepancyCount }).every(
+      (_, idx) => confirmations[idx] !== undefined
+    );
+
+    // Require at least one photo for ALL issues (discrepancies + condition issues)
     const allPhotosProvided = Array.from({ length: totalItems }).every(
       (_, idx) => evidencePhotos[idx]?.length > 0
     );
 
-    return confirmedCount >= totalItems && allPhotosProvided;
+    return allDiscrepanciesConfirmed && allPhotosProvided;
   };
 
   const handleSubmit = () => {
