@@ -448,11 +448,12 @@ export default function InspectorDashboard() {
                     </div>
                   </div>
                   
+                  {/* Completed Progress */}
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-2xl font-bold text-green-600">
-                      {uni.completed_rooms} <span className="text-sm text-gray-500 font-normal">completed</span>
+                    <span className="text-lg sm:text-2xl font-bold text-green-600">
+                      {uni.completed_rooms} <span className="text-xs sm:text-sm text-gray-500 font-normal">done</span>
                     </span>
-                    <span className={`text-sm font-semibold px-2 py-1 rounded ${
+                    <span className={`text-xs sm:text-sm font-semibold px-2 py-1 rounded ${
                       uniProgress >= 100 ? 'bg-green-100 text-green-700' :
                       uniProgress >= 50 ? 'bg-yellow-100 text-yellow-700' :
                       'bg-gray-100 text-gray-700'
@@ -461,7 +462,8 @@ export default function InspectorDashboard() {
                     </span>
                   </div>
                   
-                  <div className="bg-gray-200 rounded-full h-2 overflow-hidden">
+                  {/* Progress Bar */}
+                  <div className="bg-gray-200 rounded-full h-2 overflow-hidden mb-2">
                     <div 
                       className={`h-full rounded-full transition-all ${
                         uniProgress >= 100 ? 'bg-green-500' :
@@ -472,85 +474,58 @@ export default function InspectorDashboard() {
                     />
                   </div>
                   
-                  <p className="text-xs text-gray-500 mt-2">
-                    Max rooms available: {uni.total_rooms}
+                  <p className="text-[10px] sm:text-xs text-gray-500">
+                    Max: {uni.total_rooms} rooms
                   </p>
 
-                  {/* Opening Date Display & Edit */}
-                  <div className="mt-3 pt-3 border-t border-gray-200">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs text-gray-600 font-semibold">Opening Date:</span>
-                      </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditOpeningDateModal(uni);
-                        }}
-                        className="text-blue-600 hover:text-blue-700 text-xs font-semibold"
-                      >
-                        {uni.opening_date ? 'Edit' : 'Set Date'}
-                      </button>
-                    </div>
-                    <p className="text-sm font-semibold text-gray-800 mt-1">
-                      {uni.opening_date 
-                        ? new Date(uni.opening_date).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric'
-                          })
-                        : 'Not set'}
-                    </p>
-                  </div>
+                   {/* Opening Date Display & Edit */}
+                   <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-200">
+                     <div className="flex items-center justify-between mb-1">
+                       <div className="flex items-center gap-1 sm:gap-2">
+                         <Calendar className="h-3 w-3 sm:h-4 sm:w-4 text-gray-500" />
+                         <span className="text-[10px] sm:text-xs text-gray-600 font-semibold">Opening:</span>
+                       </div>
+                       <button
+                         onClick={(e) => {
+                           e.stopPropagation();
+                           openEditOpeningDateModal(uni);
+                         }}
+                         className="text-blue-600 hover:text-blue-700 text-[10px] sm:text-xs font-semibold"
+                       >
+                         {uni.opening_date ? 'Edit' : 'Set'}
+                       </button>
+                     </div>
+                     <p className="text-xs sm:text-sm font-semibold text-gray-800">
+                       {uni.opening_date 
+                         ? new Date(uni.opening_date).toLocaleDateString('en-IN', {
+                             day: '2-digit',
+                             month: 'short',
+                             year: 'numeric'
+                           })
+                         : 'Not set'}
+                     </p>
+                   </div>
 
-                  {/* Start Inspection Buttons for Boys and Girls Hostels */}
-                  <div className="mt-3 sm:mt-4">
-                    <p className="text-xs text-gray-600 font-semibold mb-2">Start Inspection</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'boys' } })}
-                        className="px-2 sm:px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
-                      >
-                        👨 Boys
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'girls' } })}
-                        className="px-2 sm:px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
-                      >
-                        👩 Girls
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 pt-3 border-t border-gray-200">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs text-gray-600 font-semibold">Opening Date:</span>
-                      </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditOpeningDateModal(uni);
-                        }}
-                        className="text-blue-600 hover:text-blue-700 text-xs font-semibold"
-                      >
-                        {uni.opening_date ? 'Edit' : 'Set Date'}
-                      </button>
-                    </div>
-                    <p className="text-sm font-semibold text-gray-800 mt-1">
-                      {uni.opening_date 
-                        ? new Date(uni.opening_date).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric'
-                          })
-                        : 'Not set'}
-                    </p>
-                  </div>
+                   {/* Start Inspection Buttons */}
+                   <div className="mt-2 sm:mt-3">
+                     <p className="text-[10px] sm:text-xs text-gray-600 font-semibold mb-1.5 sm:mb-2">Start Inspection</p>
+                     <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                       <button
+                         type="button"
+                         onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'boys' } })}
+                         className="px-2 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                       >
+                         👨 Boys
+                       </button>
+                       <button
+                         type="button"
+                         onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'girls' } })}
+                         className="px-2 py-1.5 sm:py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                       >
+                         👩 Girls
+                       </button>
+                     </div>
+                   </div>
                 </div>
               );
             })}
