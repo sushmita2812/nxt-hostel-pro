@@ -54,7 +54,7 @@ export default function AllUniversities() {
 
       const universitiesWithStats: UniversityData[] = uniData?.map(uni => {
         const uniInspections = inspectionsData?.filter(i => i.rooms.university_id === uni.id) || [];
-        const nxtwaveRooms = uni.nxtwave_assigned_rooms || 0;
+        const nxtwaveRooms = (uni.nxtwave_boys_hostel_rooms || 0) + (uni.nxtwave_girls_hostel_rooms || 0);
         const totalPossibleScore = nxtwaveRooms * 100;
         const totalAchievedScore = uniInspections.reduce((sum, i) => sum + (i.overall_score || 0), 0);
         const avgScore = totalPossibleScore > 0 ? Math.round((totalAchievedScore / totalPossibleScore) * 100) : 0;
