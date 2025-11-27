@@ -42,9 +42,9 @@ serve(async (req) => {
     
     console.log('Sending video to Gemini for analysis...');
     
-    // Analyze video with Gemini 2.0 Flash using inline base64 data
+    // Analyze video with Gemini 2.0 Flash (stable, faster model)
     const analysisResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${geminiApiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -61,8 +61,8 @@ serve(async (req) => {
             ]
           }],
           generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 4096,
+            temperature: 0.3,
+            maxOutputTokens: 2500,
             responseMimeType: 'application/json',
           }
         })
@@ -193,13 +193,13 @@ function generateChecklist(config: any) {
 }
 
 function buildAnalysisPrompt(config: any, checklist: any) {
-  return `Analyze this ${config.sharing} ${config.hasAc ? 'AC' : 'Non-AC'} ${config.hostelType} hostel room video.
+  return `Analyze this ${config.sharing} ${config.hasAc ? 'AC' : 'Non-AC'} ${config.hostelType} hostel room video. Be thorough but concise.
 
 Expected items (full checklist you MUST use for comparison): ${JSON.stringify(checklist, null, 2)}
 
 Your tasks:
-1. For EVERY item defined in the checklist, count exactly how many you see (beds, study_tables, study_chairs, wardrobes, mattresses, fan/AC, lights, power_sockets, bathroom and security items).
-2. Assess condition of each item (good/poor/broken) and note any visible damage or malfunction.
+1. For EVERY item in the checklist, count exactly how many you see (beds, study_tables, study_chairs, wardrobes, mattresses, fan/AC, lights, power_sockets, bathroom and security items).
+2. Assess condition of each item (good/poor/broken) and note visible damage or malfunction.
 3. Identify safety hazards (exposed wiring, broken glass, wobbly fan, cracks, water leakage, unsafe locks).
 4. Score cleanliness (0-100 based on walls, floor, dust, stains, clutter).
 5. For EVERY checklist item where the found count does NOT match "expected" OR condition is not "good", create an entry in either "discrepancies" (for missing/extra counts) or "condition_issues" (for damage, hazards, or functional problems). Do not skip any mismatched item.
