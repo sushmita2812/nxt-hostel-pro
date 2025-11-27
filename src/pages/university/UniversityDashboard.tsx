@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
+import { OpeningTimelineNotification } from '@/components/admin/OpeningTimelineNotification';
 
 interface RoomIssue {
   id: string;
@@ -312,6 +313,9 @@ export default function UniversityDashboard() {
   return (
     <DashboardLayout title="University Admin">
       <div className="space-y-6">
+        {/* Opening Timeline Notifications */}
+        <OpeningTimelineNotification />
+        
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-3xl font-bold tracking-tight">{university.name}</h2>
