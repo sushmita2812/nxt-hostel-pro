@@ -39,11 +39,11 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
             
-            {/* Super Admin Routes */}
+            {/* Super Admin & Manager Routes */}
             <Route
               path="/admin/dashboard"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <AdminDashboard />
                 </ProtectedRoute>
               }
@@ -59,7 +59,7 @@ const App = () => (
             <Route
               path="/admin/critical-issues"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <CriticalIssues />
                 </ProtectedRoute>
               }
@@ -67,7 +67,7 @@ const App = () => (
             <Route
               path="/admin/evidence-gallery"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <EvidenceGallery />
                 </ProtectedRoute>
               }
@@ -75,7 +75,7 @@ const App = () => (
             <Route
               path="/admin/university/:id"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <UniversityDetail />
                 </ProtectedRoute>
               }
@@ -83,7 +83,7 @@ const App = () => (
             <Route
               path="/admin/all-universities"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <AllUniversities />
                 </ProtectedRoute>
               }
@@ -91,7 +91,7 @@ const App = () => (
             <Route
               path="/admin/inspected-rooms"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <InspectedRooms />
                 </ProtectedRoute>
               }
@@ -99,18 +99,18 @@ const App = () => (
             <Route
               path="/admin/ready-rooms"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <ReadyRooms />
                 </ProtectedRoute>
               }
             />
             
-            {/* Manager Routes */}
+            {/* Manager redirect - managers use /admin routes now */}
             <Route
               path="/manager/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['manager']}>
-                  <ManagerDashboard />
+                  <Navigate to="/admin/dashboard" replace />
                 </ProtectedRoute>
               }
             />
