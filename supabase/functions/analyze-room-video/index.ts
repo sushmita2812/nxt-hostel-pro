@@ -13,14 +13,35 @@ serve(async (req) => {
   }
 
   try {
-    const { videoFile, roomConfig, inspectionId } = await req.json();
+    const { videoPath, roomConfig, inspectionId } = await req.json();
     
     const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
     if (!geminiApiKey) {
       throw new Error('GEMINI_API_KEY not configured');
     }
 
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
     console.log('Analyzing video for room config:', roomConfig);
+
+    // Download video from Supabase Storage
+    const videoResponse = await fetch(
+      `${supabaseUrl}/storage/v1/object/inspection-media/${videoPath}`,
+      {
+        headers: {
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+        },
+      }
+    );
+
+    if (!videoResponse.ok) {
+      throw new Error('Failed to download video from storage');
+    }
+
+    const videoBlob = await videoResponse.blob();
+    const videoArrayBuffer = await videoBlob.arrayBuffer();
+    const videoData = new Uint8Array(videoArrayBuffer);
 
     // Generate dynamic checklist based on room configuration
     const checklist = generateChecklist(roomConfig);
@@ -41,8 +62,7 @@ serve(async (req) => {
     const uploadUrl = uploadResponse.headers.get('X-Goog-Upload-URL');
     if (!uploadUrl) throw new Error('Failed to get upload URL');
 
-    // Upload video data
-    const videoData = Uint8Array.from(atob(videoFile.split(',')[1]), c => c.charCodeAt(0));
+    // Upload video data to Gemini
     await fetch(uploadUrl, {
       method: 'POST',
       headers: {

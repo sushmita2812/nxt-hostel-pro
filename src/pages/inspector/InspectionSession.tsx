@@ -82,26 +82,30 @@ export default function InspectionSession() {
     setCurrentStep('analysis');
     
     try {
-      const reader = new FileReader();
-      reader.readAsDataURL(blob);
-      reader.onloadend = async () => {
-        const base64Video = reader.result as string;
-        
-        setAnalysisProgress("Analyzing video with AI...");
-        
-        const { data, error } = await supabase.functions.invoke('analyze-room-video', {
-          body: {
-            videoFile: base64Video,
-            roomConfig,
-            inspectionId
-          }
-        });
+      setAnalysisProgress("Uploading video...");
+      
+      // Upload video to storage first
+      const videoPath = `${inspectionId}/analysis_video_${Date.now()}.webm`;
+      const { error: uploadError } = await supabase.storage
+        .from('inspection-media')
+        .upload(videoPath, blob);
 
-        if (error) throw error;
-        
-        setAiAnalysis(data);
-        setCurrentStep('confirmation');
-      };
+      if (uploadError) throw uploadError;
+
+      setAnalysisProgress("Analyzing video with AI...");
+      
+      const { data, error } = await supabase.functions.invoke('analyze-room-video', {
+        body: {
+          videoPath,
+          roomConfig,
+          inspectionId
+        }
+      });
+
+      if (error) throw error;
+      
+      setAiAnalysis(data);
+      setCurrentStep('confirmation');
     } catch (error) {
       console.error("Error analyzing video:", error);
       toast.error("Failed to analyze video");
