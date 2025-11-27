@@ -101,7 +101,8 @@ export function GlobalStatsCards({
 }: GlobalStatsCardsProps) {
   const inspectionPercentage = totalRooms > 0 ? (totalInspections / totalRooms) * 100 : 0;
   const readyPercentage = totalRooms > 0 ? (readyRooms / totalRooms) * 100 : 0;
-  const criticalPercentage = totalInspections > 0 ? (criticalIssues / totalInspections) * 100 : 0;
+  // Don't show percentage for critical issues as it's not meaningful
+  const criticalPercentage = undefined;
   
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -132,7 +133,6 @@ export function GlobalStatsCards({
         value={criticalIssues}
         subtitle="Requiring immediate attention"
         icon={<AlertTriangle className="h-6 w-6" />}
-        percentage={criticalPercentage}
         gradientFrom={criticalIssues > 0 ? "hsl(0, 84%, 60%)" : "hsl(142, 71%, 45%)"}
         gradientTo={criticalIssues > 0 ? "hsl(0, 72%, 51%)" : "hsl(142, 76%, 36%)"}
         navigateTo="/admin/critical-issues"

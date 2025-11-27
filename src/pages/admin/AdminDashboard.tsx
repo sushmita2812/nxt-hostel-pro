@@ -133,7 +133,7 @@ export default function AdminDashboard() {
       // Calculate stats using nxtwave_assigned_rooms
       const totalNxtwaveRooms = uniData?.reduce((sum, u) => sum + (u.nxtwave_assigned_rooms || 0), 0) || 0;
       const completedInspections = inspectionsData?.filter(i => i.status === 'submitted' || i.status === 'approved') || [];
-      const criticalRooms = completedInspections.filter(i => (i.overall_score || 0) < 70);
+      const criticalIssuesCount = issuesData?.filter(issue => issue.severity === 'critical').length || 0;
       const readyRooms = completedInspections.filter(i => (i.overall_score || 0) >= 90);
       
       // Calculate new universities this month
@@ -146,7 +146,7 @@ export default function AdminDashboard() {
       setStatsData({
         totalUniversities: uniData?.length || 0,
         totalInspections: completedInspections.length,
-        criticalIssues: criticalRooms.length,
+        criticalIssues: criticalIssuesCount,
         readyRooms: readyRooms.length,
         totalRooms: totalNxtwaveRooms,
         newUniversitiesThisMonth: newThisMonth
