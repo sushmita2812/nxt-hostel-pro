@@ -85,22 +85,22 @@ export default function NewInspection() {
 
       let roomId = existingRoom?.id;
 
+      const roomTypeMap: { [key: string]: string } = {
+        '1-true': '2_sharing_ac',
+        '1-false': '2_sharing_non_ac',
+        '2-true': '2_sharing_ac',
+        '2-false': '2_sharing_non_ac',
+        '3-true': '3_sharing_ac',
+        '3-false': '3_sharing_non_ac',
+        '4-true': '4_sharing_ac',
+        '4-false': '4_sharing_non_ac'
+      };
+      
+      const roomTypeKey = `${formData.sharing}-${formData.hasAC}`;
+      const roomType = roomTypeMap[roomTypeKey] || '2_sharing_non_ac';
+      
       if (!roomId) {
         // Create new room with proper room_type format
-        const roomTypeMap: { [key: string]: string } = {
-          '1-true': '2_sharing_ac',
-          '1-false': '2_sharing_non_ac',
-          '2-true': '2_sharing_ac',
-          '2-false': '2_sharing_non_ac',
-          '3-true': '3_sharing_ac',
-          '3-false': '3_sharing_non_ac',
-          '4-true': '4_sharing_ac',
-          '4-false': '4_sharing_non_ac'
-        };
-        
-        const roomTypeKey = `${formData.sharing}-${formData.hasAC}`;
-        const roomType = roomTypeMap[roomTypeKey] || '2_sharing_non_ac';
-        
         const { data: newRoom, error: roomError } = await supabase
           .from('rooms')
           .insert({
@@ -118,6 +118,19 @@ export default function NewInspection() {
 
         if (roomError) throw roomError;
         roomId = newRoom.id;
+      } else {
+        // Update existing room to match current inspection configuration
+        const { error: roomUpdateError } = await supabase
+          .from('rooms')
+          .update({
+            room_type: roomType as any,
+            floor: formData.floor ? parseInt(formData.floor) : 1,
+            capacity: formData.sharing || 1,
+            has_ac: formData.hasAC || false,
+          })
+          .eq('id', roomId);
+
+        if (roomUpdateError) throw roomUpdateError;
       }
 
       // Create inspection with total rooms target
