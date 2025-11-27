@@ -8,6 +8,72 @@ import VideoRecorder from "@/components/inspection/VideoRecorder";
 import AIAnalysisScreen from "@/components/inspection/AIAnalysisScreen";
 import ConfirmationScreen from "@/components/inspection/ConfirmationScreen";
 
+// Video compression utility
+const compressVideo = async (blob: Blob): Promise<Blob> => {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.src = URL.createObjectURL(blob);
+    
+    video.onloadedmetadata = () => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      // Reduce resolution while maintaining aspect ratio
+      const maxWidth = 1280;
+      const maxHeight = 720;
+      let width = video.videoWidth;
+      let height = video.videoHeight;
+      
+      if (width > maxWidth || height > maxHeight) {
+        const ratio = Math.min(maxWidth / width, maxHeight / height);
+        width *= ratio;
+        height *= ratio;
+      }
+      
+      canvas.width = width;
+      canvas.height = height;
+      
+      const stream = canvas.captureStream(25); // 25 fps
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'video/webm;codecs=vp9',
+        videoBitsPerSecond: 1000000 // 1 Mbps
+      });
+      
+      const chunks: Blob[] = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      
+      mediaRecorder.onstop = () => {
+        const compressedBlob = new Blob(chunks, { type: 'video/webm' });
+        resolve(compressedBlob);
+      };
+      
+      mediaRecorder.onerror = () => {
+        reject(new Error('Compression failed'));
+      };
+      
+      mediaRecorder.start();
+      
+      video.play();
+      const drawFrame = () => {
+        if (!video.paused && !video.ended) {
+          ctx?.drawImage(video, 0, 0, width, height);
+          requestAnimationFrame(drawFrame);
+        } else {
+          mediaRecorder.stop();
+          URL.revokeObjectURL(video.src);
+        }
+      };
+      drawFrame();
+    };
+    
+    video.onerror = () => {
+      reject(new Error('Failed to load video'));
+    };
+  });
+};
+
 type InspectionStep = 'instructions' | 'recording' | 'analysis' | 'confirmation' | 'complete';
 
 export default function InspectionSession() {
@@ -84,26 +150,43 @@ export default function InspectionSession() {
     
     try {
       // Check video size
+      let videoBlob = blob;
       const sizeInMB = blob.size / (1024 * 1024);
-      console.log(`Video size: ${sizeInMB.toFixed(2)} MB`);
+      console.log(`Original video size: ${sizeInMB.toFixed(2)} MB`);
       
-      if (sizeInMB > 15) {
-        toast.error(`Video too large (${sizeInMB.toFixed(2)} MB). Please record a shorter video (max 60 seconds).`);
-        setCurrentStep('recording');
-        return;
+      // Compress video if larger than 10MB
+      if (sizeInMB > 10) {
+        setAnalysisProgress("Compressing video...");
+        try {
+          const compressed = await compressVideo(blob);
+          const compressedSizeMB = compressed.size / (1024 * 1024);
+          console.log(`Compressed video size: ${compressedSizeMB.toFixed(2)} MB`);
+          videoBlob = compressed;
+          
+          if (compressedSizeMB > 15) {
+            toast.error(`Video too large even after compression (${compressedSizeMB.toFixed(2)} MB). Please record a shorter video.`);
+            setCurrentStep('recording');
+            return;
+          }
+        } catch (error) {
+          console.error('Compression error:', error);
+          toast.error("Failed to compress video. Please record a shorter video.");
+          setCurrentStep('recording');
+          return;
+        }
       }
       
       setAnalysisProgress("Preparing video for AI analysis...");
       
       // Convert blob to base64
       const reader = new FileReader();
-      reader.readAsDataURL(blob);
+      reader.readAsDataURL(videoBlob);
       
       reader.onloadend = async () => {
         try {
           const base64Video = reader.result as string;
           
-          setAnalysisProgress("Analyzing video with AI... (30-60 seconds)");
+          setAnalysisProgress("Analyzing video with AI... (20-40 seconds)");
           
           const { data, error } = await supabase.functions.invoke('analyze-room-video', {
             body: {

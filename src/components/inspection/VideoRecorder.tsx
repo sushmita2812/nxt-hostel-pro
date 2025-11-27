@@ -80,16 +80,19 @@ export default function VideoRecorder({ onVideoRecorded, onBack }: VideoRecorder
     timerRef.current = window.setInterval(() => {
       setRecordingTime(t => {
         const newTime = t + 1;
-        if (newTime === 30) setReminder("Show bathroom now");
-        else if (newTime === 50) setReminder("Almost done!");
-        else if (newTime === 55) setReminder("Finishing up...");
-        else if (newTime >= 60) {
-          // Auto-stop at 60 seconds
+        if (newTime === 30) setReminder("Now show each study table and chair");
+        else if (newTime === 45) setReminder("Show wardrobes and mattresses");
+        else if (newTime === 60) setReminder("Show bathroom area");
+        else if (newTime === 75) setReminder("Check ceiling fan/AC");
+        else if (newTime === 90) setReminder("Show electrical fixtures");
+        else if (newTime === 100) setReminder("Almost done - show door locks");
+        else if (newTime === 110) setReminder("Last 10 seconds...");
+        else if (newTime >= 120) {
+          // Auto-stop at 120 seconds (2 minutes)
           stopRecording();
-          toast.info("Maximum recording time reached (60 seconds)");
-          return 60;
+          toast.info("Maximum recording time reached (2 minutes)");
+          return 120;
         }
-        else if (newTime > 55) setReminder("");
         return newTime;
       });
     }, 1000);

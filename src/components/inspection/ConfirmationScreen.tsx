@@ -64,11 +64,13 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
     const totalItems = discrepancyCount + conditionCount;
 
     const confirmedCount = Object.keys(confirmations).length;
-    const requiredPhotosProvided = (analysis.condition_issues || []).every(
-      (_: any, idx: number) => evidencePhotos[discrepancyCount + idx]?.length > 0
+    
+    // Require photos for ALL issues (both discrepancies and condition_issues)
+    const allPhotosProvided = Array.from({ length: totalItems }).every(
+      (_, idx) => evidencePhotos[idx]?.length > 0
     );
 
-    return confirmedCount >= totalItems && requiredPhotosProvided;
+    return confirmedCount >= totalItems && allPhotosProvided;
   };
 
   const handleSubmit = () => {
@@ -153,6 +155,57 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                     onChange={(e) => handleConfirm(idx, parseInt(e.target.value) || 0)}
                     className="flex-1"
                   />
+                </div>
+
+                {/* Photo evidence required for discrepancies too */}
+                <div className="space-y-2 pt-2 border-t">
+                  <Button
+                    onClick={() => handlePhotoCapture(idx)}
+                    variant={evidencePhotos[idx]?.length > 0 ? "outline" : "default"}
+                    size="sm"
+                    className="w-full"
+                  >
+                    <Camera className="h-4 w-4 mr-2" />
+                    <span className="text-xs sm:text-sm">
+                      {evidencePhotos[idx]?.length > 0 ? `ADD MORE (${evidencePhotos[idx].length} added)` : 'TAKE PHOTO EVIDENCE (REQUIRED)'}
+                    </span>
+                  </Button>
+
+                  {evidencePhotos[idx]?.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {evidencePhotos[idx].map((photo, photoIdx) => (
+                        <div key={photoIdx} className="relative aspect-square">
+                          {photo.type.startsWith('video/') ? (
+                            <video
+                              src={URL.createObjectURL(photo)}
+                              className="w-full h-full object-cover rounded"
+                              controls
+                            />
+                          ) : (
+                            <img
+                              src={URL.createObjectURL(photo)}
+                              alt={`Evidence ${photoIdx + 1}`}
+                              className="w-full h-full object-cover rounded"
+                            />
+                          )}
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="absolute top-1 right-1 h-6 w-6 p-0 text-sm"
+                            onClick={() => removePhoto(idx, photoIdx)}
+                          >
+                            ×
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(!evidencePhotos[idx] || evidencePhotos[idx].length === 0) && (
+                    <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
+                      <p className="text-xs sm:text-sm text-destructive font-medium">⚠️ Photo evidence required for this discrepancy</p>
+                    </div>
+                  )}
                 </div>
               </Card>
             ))}
