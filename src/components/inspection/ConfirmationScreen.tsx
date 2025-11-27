@@ -78,16 +78,19 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
 
   const handleSubmit = () => {
     const confirmedIssues = [
-      ...(analysis.discrepancies || []).map((d: any, idx: number) => ({
-        ...d,
-        confirmed: confirmations[idx] === true,
-        actualCount: typeof confirmations[idx] === 'number' ? confirmations[idx] : d.found
-      })),
+      ...(analysis.discrepancies || []).map((d: any, idx: number) => {
+        const confirmation = confirmations[idx];
+        return {
+          ...d,
+          confirmed: confirmation !== false,
+          actualCount: typeof confirmation === 'number' ? confirmation : d.found,
+        };
+      }),
       ...(analysis.condition_issues || []).map((i: any, idx: number) => ({
         ...i,
         confirmed: true,
-        evidence: evidencePhotos[analysis.discrepancies.length + idx] || []
-      }))
+        evidence: evidencePhotos[analysis.discrepancies.length + idx] || [],
+      })),
     ];
 
     const allPhotos = Object.values(evidencePhotos).flat();
