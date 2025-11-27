@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Building2, CheckCircle2, AlertCircle, XCircle, UserPlus, Loader2, Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 
 interface UniversityStats {
   id: string;
@@ -22,6 +23,9 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [universities, setUniversities] = useState<UniversityStats[]>([]);
+  
+  // Enable real-time critical issue notifications for super admins (all universities)
+  useCriticalIssueNotifications();
   const [stats, setStats] = useState({
     total: 0,
     ready: 0,

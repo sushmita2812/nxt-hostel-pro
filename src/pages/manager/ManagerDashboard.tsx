@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Building2, CheckCircle2, AlertTriangle, AlertCircle, Users, Loader2, Eye } from 'lucide-react';
 import { DashboardLayout } from '@/components/layouts/DashboardLayout';
 import { supabase } from '@/integrations/supabase/client';
+import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 
 interface UniversityStats {
   id: string;
@@ -22,6 +23,9 @@ const ManagerDashboard = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [universities, setUniversities] = useState<UniversityStats[]>([]);
+  
+  // Enable real-time critical issue notifications for managers (all universities)
+  useCriticalIssueNotifications();
   const [stats, setStats] = useState({
     total: 0,
     ready: 0,

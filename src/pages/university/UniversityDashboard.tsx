@@ -13,6 +13,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 
 interface RoomIssue {
   id: string;
@@ -28,6 +29,9 @@ export default function UniversityDashboard() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [university, setUniversity] = useState<any>(null);
+  
+  // Enable real-time critical issue notifications for this university
+  useCriticalIssueNotifications({ universityId: university?.id });
   const [stats, setStats] = useState({
     totalRooms: 0,
     nxtwaveRooms: 0, // Rooms assigned for NxtWave students

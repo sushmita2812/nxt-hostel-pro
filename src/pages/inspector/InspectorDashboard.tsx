@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Settings, Minus, Plus } from 'lucide-react';
+import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 
 interface UniversityAssignment {
   id: string;
@@ -23,6 +24,9 @@ export default function InspectorDashboard() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const [loading, setLoading] = useState(true);
+  
+  // Enable real-time critical issue notifications for this inspector
+  useCriticalIssueNotifications({ inspectorId: user?.id });
   const [avgTimePerRoom, setAvgTimePerRoom] = useState(0);
   const [criticalIssuesFound, setCriticalIssuesFound] = useState(0);
   const [inspections, setInspections] = useState<any[]>([]);
