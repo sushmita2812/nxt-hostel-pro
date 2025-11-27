@@ -30,7 +30,7 @@ export default function InspectionSession() {
             room_type,
             floor,
             university_id,
-            universities (name, total_rooms)
+            universities (name, location, total_rooms)
           )
         `)
         .eq('id', inspectionId)
@@ -92,7 +92,10 @@ export default function InspectionSession() {
     roomNumber: inspection.rooms?.room_number || 'Unknown',
     roomType: inspection.rooms?.room_type || 'Unknown',
     university: inspection.rooms?.universities?.name || 'Unknown',
-    floor: inspection.rooms?.floor || 0
+    universityLocation: inspection.rooms?.universities?.location || 'Unknown',
+    floor: inspection.rooms?.floor || 0,
+    hostelType: (inspection.ai_analysis as any)?.hostelType || null,
+    block: (inspection.ai_analysis as any)?.block || null,
   };
 
   return (
