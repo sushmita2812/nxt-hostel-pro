@@ -7,8 +7,9 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Settings, Minus, Plus } from 'lucide-react';
+import { Settings, Minus, Plus, Calendar } from 'lucide-react';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
+import { OpeningTimelineNotification } from '@/components/admin/OpeningTimelineNotification';
 
 interface UniversityAssignment {
   id: string;
@@ -37,6 +38,8 @@ export default function InspectorDashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [editingUniversity, setEditingUniversity] = useState<UniversityAssignment | null>(null);
   const [newAssignedRooms, setNewAssignedRooms] = useState(0);
+  const [editingOpeningDate, setEditingOpeningDate] = useState<UniversityAssignment | null>(null);
+  const [newOpeningDate, setNewOpeningDate] = useState('');
   const itemsPerPage = 10;
 
   useEffect(() => {
@@ -208,6 +211,41 @@ export default function InspectorDashboard() {
     setNewAssignedRooms(uni.nxtwave_assigned_rooms);
   };
 
+  const openEditOpeningDateModal = (uni: UniversityAssignment) => {
+    setEditingOpeningDate(uni);
+    setNewOpeningDate(uni.opening_date || '');
+  };
+
+  const handleSaveOpeningDate = async () => {
+    if (!editingOpeningDate || !user) return;
+
+    try {
+      const { error } = await supabase
+        .from('universities')
+        .update({ opening_date: newOpeningDate || null })
+        .eq('id', editingOpeningDate.id);
+
+      if (error) throw error;
+
+      setUniversities(prev => prev.map(u => 
+        u.id === editingOpeningDate.id 
+          ? { ...u, opening_date: newOpeningDate || null }
+          : u
+      ));
+
+      if (selectedUniversity?.id === editingOpeningDate.id) {
+        setSelectedUniversity(prev => prev ? { ...prev, opening_date: newOpeningDate || null } : null);
+      }
+
+      toast.success(`Opening date updated for ${editingOpeningDate.name}`);
+      setEditingOpeningDate(null);
+      fetchDashboardData(); // Refresh to update notifications
+    } catch (error: any) {
+      toast.error('Failed to update opening date');
+      console.error(error);
+    }
+  };
+
   const handleLogout = async () => {
     await signOut();
     navigate('/login');
@@ -306,6 +344,8 @@ export default function InspectorDashboard() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 py-8">
+        {/* Opening Timeline Notifications */}
+        <OpeningTimelineNotification />
         
         {/* BIG PROGRESS CARD */}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl shadow-2xl p-8 mb-8">
@@ -404,6 +444,34 @@ export default function InspectorDashboard() {
                   <p className="text-xs text-gray-500 mt-2">
                     Max rooms available: {uni.total_rooms}
                   </p>
+                  
+                  {/* Opening Date Display & Edit */}
+                  <div className="mt-3 pt-3 border-t border-gray-200">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-gray-500" />
+                        <span className="text-xs text-gray-600 font-semibold">Opening Date:</span>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditOpeningDateModal(uni);
+                        }}
+                        className="text-blue-600 hover:text-blue-700 text-xs font-semibold"
+                      >
+                        {uni.opening_date ? 'Edit' : 'Set Date'}
+                      </button>
+                    </div>
+                    <p className="text-sm font-semibold text-gray-800 mt-1">
+                      {uni.opening_date 
+                        ? new Date(uni.opening_date).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric'
+                          })
+                        : 'Not set'}
+                    </p>
+                  </div>
                 </div>
               );
             })}
@@ -867,6 +935,54 @@ export default function InspectorDashboard() {
                 <Button size="lg" onClick={handleSaveAssignment} className="px-8">
                   Save Assignment
                 </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Opening Date Edit Dialog */}
+      <Dialog open={!!editingOpeningDate} onOpenChange={(open) => !open && setEditingOpeningDate(null)}>
+        <DialogContent className="max-w-md">
+          {editingOpeningDate && (
+            <div className="space-y-6">
+              <DialogHeader>
+                <DialogTitle className="text-2xl font-bold">
+                  📅 Set Opening Date
+                </DialogTitle>
+                <p className="text-sm text-gray-600">
+                  {editingOpeningDate.name}
+                </p>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-sm font-medium mb-2 block">Opening Date</Label>
+                  <Input
+                    type="date"
+                    value={newOpeningDate}
+                    onChange={(e) => setNewOpeningDate(e.target.value)}
+                    className="text-lg font-semibold"
+                  />
+                  <p className="text-xs text-gray-500 mt-2">
+                    Set the date when this university hostel will open for students
+                  </p>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                  <p className="text-sm text-blue-800">
+                    <strong>📢 Note:</strong> All portal users will see notifications when 15 days or less remain until opening.
+                  </p>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <Button variant="outline" size="lg" onClick={() => setEditingOpeningDate(null)}>
+                    Cancel
+                  </Button>
+                  <Button size="lg" onClick={handleSaveOpeningDate} className="px-8">
+                    Save Date
+                  </Button>
+                </div>
               </div>
             </div>
           )}

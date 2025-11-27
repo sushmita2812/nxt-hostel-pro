@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Eye, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OpeningTimelineNotification } from "@/components/admin/OpeningTimelineNotification";
 
 interface UniversityPerformance {
   id: string;
@@ -389,6 +390,9 @@ export default function AdminDashboard() {
   return (
     <DashboardLayout title="Super Admin Dashboard">
       <div className="space-y-8">
+        {/* Opening Timeline Notifications */}
+        <OpeningTimelineNotification />
+        
         {/* Header Actions */}
         <div className="flex justify-between items-center">
           <h1 className="text-3xl font-bold">Dashboard Overview</h1>
