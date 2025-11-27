@@ -1,110 +1,261 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
-import { InspectionChatView } from '@/components/inspection/InspectionChatView';
-import { Loader2 } from 'lucide-react';
+import { useEffect, useState } from "react";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import PreInspectionInstructions from "./PreInspectionInstructions";
+import VideoRecorder from "@/components/inspection/VideoRecorder";
+import AIAnalysisScreen from "@/components/inspection/AIAnalysisScreen";
+import ConfirmationScreen from "@/components/inspection/ConfirmationScreen";
+
+type InspectionStep = 'instructions' | 'recording' | 'analysis' | 'confirmation' | 'complete';
 
 export default function InspectionSession() {
   const { inspectionId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [inspection, setInspection] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [totalRoomsTarget, setTotalRoomsTarget] = useState(1);
-  const [maxRooms, setMaxRooms] = useState(100);
-
-  useEffect(() => {
-    if (inspectionId) {
-      fetchInspection();
-    }
-  }, [inspectionId]);
+  const [currentStep, setCurrentStep] = useState<InspectionStep>('instructions');
+  const [roomConfig, setRoomConfig] = useState<any>(null);
+  const [recordedVideo, setRecordedVideo] = useState<{blob: Blob, url: string} | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<any>(null);
+  const [analysisProgress, setAnalysisProgress] = useState<string>("Preparing analysis...");
 
   const fetchInspection = async () => {
     try {
       const { data, error } = await supabase
-        .from('inspections')
+        .from("inspections")
         .select(`
           *,
           rooms (
+            id,
             room_number,
-            room_type,
             floor,
-            university_id,
-            universities (name, location, total_rooms)
+            room_type,
+            capacity,
+            has_ac,
+            universities (
+              id,
+              name,
+              location,
+              total_rooms
+            )
           )
         `)
-        .eq('id', inspectionId)
+        .eq("id", inspectionId)
         .single();
 
-      if (error) {
-        toast.error('Failed to load inspection');
-        navigate('/inspector/dashboard');
-        return;
-      }
+      if (error) throw error;
 
-      setInspection(data);
-      
-      // Extract total rooms target from ai_analysis
-      const aiAnalysis = data.ai_analysis as Record<string, any> | null;
-      if (aiAnalysis?.totalRoomsTarget) {
-        setTotalRoomsTarget(aiAnalysis.totalRoomsTarget);
-      }
-      
-      // Set max rooms from university
-      if (data.rooms?.universities?.total_rooms) {
-        setMaxRooms(data.rooms.universities.total_rooms);
+      if (data) {
+        setInspection(data);
+        
+        const roomData = data.rooms as any;
+        const aiData = (data.ai_analysis as any) || {};
+        const hostelType = aiData.hostelType || location.state?.hostelType || 'boys';
+        
+        setRoomConfig({
+          sharing: roomData.room_type,
+          hasAc: roomData.has_ac,
+          hostelType: hostelType,
+          roomNumber: roomData.room_number,
+          floor: roomData.floor,
+          universityName: roomData.universities?.name,
+          universityLocation: roomData.universities?.location
+        });
       }
     } catch (error) {
-      console.error('Error fetching inspection:', error);
-      toast.error('Failed to load inspection');
-      navigate('/inspector/dashboard');
+      console.error("Error fetching inspection:", error);
+      toast.error("Failed to load inspection");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRoomCountChange = (newCount: number) => {
-    setTotalRoomsTarget(newCount);
+  useEffect(() => {
+    fetchInspection();
+  }, [inspectionId]);
+
+  const handleVideoRecorded = async (blob: Blob, url: string) => {
+    setRecordedVideo({ blob, url });
+    setCurrentStep('analysis');
+    
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(blob);
+      reader.onloadend = async () => {
+        const base64Video = reader.result as string;
+        
+        setAnalysisProgress("Analyzing video with AI...");
+        
+        const { data, error } = await supabase.functions.invoke('analyze-room-video', {
+          body: {
+            videoFile: base64Video,
+            roomConfig,
+            inspectionId
+          }
+        });
+
+        if (error) throw error;
+        
+        setAiAnalysis(data);
+        setCurrentStep('confirmation');
+      };
+    } catch (error) {
+      console.error("Error analyzing video:", error);
+      toast.error("Failed to analyze video");
+      setCurrentStep('recording');
+    }
+  };
+
+  const handleConfirmAll = async (confirmedIssues: any[], evidencePhotos: File[]) => {
+    try {
+      toast.loading("Generating report...");
+
+      // Upload video to storage
+      const videoPath = `${inspectionId}/room_video_${Date.now()}.webm`;
+      const { error: videoError } = await supabase.storage
+        .from('inspection-media')
+        .upload(videoPath, recordedVideo!.blob);
+
+      if (videoError) throw videoError;
+
+      // Upload evidence photos
+      const photoUrls = await Promise.all(
+        evidencePhotos.map(async (photo, idx) => {
+          const photoPath = `${inspectionId}/evidence_${idx}_${Date.now()}.jpg`;
+          const { error } = await supabase.storage
+            .from('inspection-media')
+            .upload(photoPath, photo);
+          
+          if (error) throw error;
+          
+          const { data } = supabase.storage
+            .from('inspection-media')
+            .getPublicUrl(photoPath);
+          
+          return data.publicUrl;
+        })
+      );
+
+      // Save to inspection_media table
+      await supabase.from('inspection_media').insert([
+        {
+          inspection_id: inspectionId!,
+          media_type: 'video',
+          storage_path: videoPath,
+          file_name: 'room_video.webm',
+          file_size: recordedVideo!.blob.size
+        },
+        ...photoUrls.map((url, idx) => ({
+          inspection_id: inspectionId!,
+          media_type: 'image',
+          storage_path: url,
+          file_name: `evidence_${idx}.jpg`,
+          file_size: evidencePhotos[idx].size
+        }))
+      ]);
+
+      // Save issues to database
+      const issuesToSave = confirmedIssues
+        .filter(i => i.confirmed)
+        .map(issue => ({
+          inspection_id: inspectionId!,
+          room_id: inspection.room_id,
+          title: issue.item || issue.issue,
+          description: issue.student_impact || issue.issue,
+          severity: issue.severity,
+          category: 'video_inspection',
+          status: 'open' as const,
+          evidence_media_ids: photoUrls
+        }));
+
+      if (issuesToSave.length > 0) {
+        await supabase.from('issues').insert(issuesToSave);
+      }
+
+      // Update inspection with results
+      await supabase
+        .from('inspections')
+        .update({
+          status: 'submitted',
+          overall_score: aiAnalysis.qualityScore,
+          ai_analysis: {
+            video_url: videoPath,
+            analysis: aiAnalysis.analysis,
+            confirmed_issues: confirmedIssues,
+            quality_score: aiAnalysis.qualityScore,
+            hostelType: roomConfig.hostelType
+          },
+          submitted_at: new Date().toISOString()
+        })
+        .eq('id', inspectionId);
+
+      // Update room score
+      await supabase
+        .from('rooms')
+        .update({
+          latest_score: aiAnalysis.qualityScore,
+          current_status: aiAnalysis.qualityScore >= 90 ? 'ready' : 
+                         aiAnalysis.qualityScore >= 70 ? 'needs_minor_fixes' :
+                         aiAnalysis.qualityScore >= 50 ? 'needs_urgent_fixes' : 'blocked'
+        })
+        .eq('id', inspection.room_id);
+
+      toast.dismiss();
+      toast.success("Inspection completed!");
+      navigate(`/inspector/report/${inspectionId}`);
+      
+    } catch (error) {
+      console.error("Error saving inspection:", error);
+      toast.dismiss();
+      toast.error("Failed to save inspection");
+    }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-lg text-muted-foreground">Loading inspection...</p>
-        </div>
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
 
-  if (!inspection) {
+  if (!inspection || !roomConfig) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
-          <p className="text-lg text-muted-foreground">Inspection not found</p>
-        </div>
+      <div className="flex items-center justify-center min-h-screen">
+        <p>Inspection not found</p>
       </div>
     );
   }
-
-  const roomInfo = {
-    roomNumber: inspection.rooms?.room_number || 'Unknown',
-    roomType: inspection.rooms?.room_type || 'Unknown',
-    university: inspection.rooms?.universities?.name || 'Unknown',
-    universityLocation: inspection.rooms?.universities?.location || 'Unknown',
-    floor: inspection.rooms?.floor || 0,
-    hostelType: (inspection.ai_analysis as any)?.hostelType || null,
-    block: (inspection.ai_analysis as any)?.block || null,
-  };
 
   return (
-    <InspectionChatView
-      inspectionId={inspectionId!}
-      roomInfo={roomInfo}
-      totalRoomsTarget={totalRoomsTarget}
-      maxRooms={maxRooms}
-      onRoomCountChange={handleRoomCountChange}
-    />
+    <>
+      {currentStep === 'instructions' && (
+        <PreInspectionInstructions
+          roomConfig={roomConfig}
+          onStartRecording={() => setCurrentStep('recording')}
+        />
+      )}
+
+      {currentStep === 'recording' && (
+        <VideoRecorder
+          onVideoRecorded={handleVideoRecorded}
+          onBack={() => setCurrentStep('instructions')}
+        />
+      )}
+
+      {currentStep === 'analysis' && (
+        <AIAnalysisScreen progress={analysisProgress} />
+      )}
+
+      {currentStep === 'confirmation' && aiAnalysis && (
+        <ConfirmationScreen
+          analysis={aiAnalysis.analysis}
+          onConfirmAll={handleConfirmAll}
+        />
+      )}
+    </>
   );
 }
