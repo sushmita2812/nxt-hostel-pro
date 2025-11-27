@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Settings, Minus, Plus, Calendar } from 'lucide-react';
+import { Settings, Minus, Plus, Calendar, Trash2, RotateCcw } from 'lucide-react';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 import { OpeningTimelineNotification } from '@/components/admin/OpeningTimelineNotification';
 
@@ -42,6 +42,8 @@ export default function InspectorDashboard() {
   const [newGirlsRooms, setNewGirlsRooms] = useState(0);
   const [editingOpeningDate, setEditingOpeningDate] = useState<UniversityAssignment | null>(null);
   const [newOpeningDate, setNewOpeningDate] = useState('');
+  const [deletingInspection, setDeletingInspection] = useState<string | null>(null);
+  const [reinspectingInspection, setReinspectingInspection] = useState<any | null>(null);
   const itemsPerPage = 10;
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export default function InspectorDashboard() {
       if (uniError) throw uniError;
 
       // Fetch all inspections with room, university, and issue counts
+      // Group by room and show only the latest inspection per room
       const { data: allInspections, error } = await supabase
         .from('inspections')
         .select(`
@@ -804,7 +807,7 @@ export default function InspectorDashboard() {
                             )}
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                         <td className="px-6 py-4">
                           <div className="flex gap-2">
                             {inspection.status === 'draft' ? (
                               <button
@@ -814,13 +817,30 @@ export default function InspectorDashboard() {
                                 ▶️ Resume
                               </button>
                             ) : (
-                              <button
-                                onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
-                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm transition-colors"
-                              >
-                                View Details
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
+                                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm transition-colors"
+                                >
+                                  View Details
+                                </button>
+                                <button
+                                  onClick={() => setReinspectingInspection(inspection)}
+                                  className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
+                                  title="Reinspect this room"
+                                >
+                                  <RotateCcw className="w-4 h-4" />
+                                  Reinspect
+                                </button>
+                              </>
                             )}
+                            <button
+                              onClick={() => setDeletingInspection(inspection.id)}
+                              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
+                              title="Delete this inspection"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -901,6 +921,132 @@ export default function InspectorDashboard() {
           )}
         </div>
       </main>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deletingInspection} onOpenChange={(open) => !open && setDeletingInspection(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-xl text-red-600">Delete Inspection</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-gray-700 mb-4">
+              Are you sure you want to delete this inspection? This action cannot be undone.
+            </p>
+            <p className="text-sm text-gray-500">
+              All associated data including issues, photos, and chat history will be permanently deleted.
+            </p>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setDeletingInspection(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                try {
+                  // Delete associated media files from storage
+                  const { data: mediaFiles } = await supabase
+                    .from('inspection_media')
+                    .select('storage_path')
+                    .eq('inspection_id', deletingInspection);
+
+                  if (mediaFiles && mediaFiles.length > 0) {
+                    const filePaths = mediaFiles.map(m => m.storage_path);
+                    await supabase.storage.from('inspection-media').remove(filePaths);
+                  }
+
+                  // Delete inspection (cascade will handle issues and media records)
+                  const { error } = await supabase
+                    .from('inspections')
+                    .delete()
+                    .eq('id', deletingInspection);
+
+                  if (error) throw error;
+
+                  toast.success('Inspection deleted successfully');
+                  setDeletingInspection(null);
+                  fetchDashboardData();
+                } catch (error: any) {
+                  console.error('Error deleting inspection:', error);
+                  toast.error('Failed to delete inspection: ' + error.message);
+                }
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reinspect Confirmation Dialog */}
+      <Dialog open={!!reinspectingInspection} onOpenChange={(open) => !open && setReinspectingInspection(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-xl text-amber-600">Reinspect Room</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-gray-700 mb-4">
+              Start a new inspection for this room? The previous inspection data will be preserved for records.
+            </p>
+            {reinspectingInspection && (
+              <div className="bg-gray-50 p-3 rounded-lg space-y-1 text-sm">
+                <p><strong>University:</strong> {reinspectingInspection.rooms?.universities?.name}</p>
+                <p><strong>Room:</strong> {reinspectingInspection.rooms?.room_number}</p>
+                <p><strong>Floor:</strong> {reinspectingInspection.rooms?.floor}</p>
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setReinspectingInspection(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-amber-600 hover:bg-amber-700"
+              onClick={async () => {
+                try {
+                  const oldInspection = reinspectingInspection;
+                  
+                  // Create new inspection with is_reinspection flag and parent link
+                  const { data: newInspection, error } = await supabase
+                    .from('inspections')
+                    .insert({
+                      room_id: oldInspection.room_id,
+                      inspector_id: user?.id,
+                      status: 'draft',
+                      is_reinspection: true,
+                      parent_inspection_id: oldInspection.id,
+                      ai_analysis: {
+                        ...oldInspection.ai_analysis,
+                        totalRoomsTarget: oldInspection.ai_analysis?.totalRoomsTarget || 1
+                      }
+                    })
+                    .select()
+                    .single();
+
+                  if (error) throw error;
+
+                  toast.success('Reinspection started!');
+                  setReinspectingInspection(null);
+                  
+                  // Navigate to the new inspection session
+                  navigate(`/inspector/inspection/${newInspection.id}/session`);
+                } catch (error: any) {
+                  console.error('Error starting reinspection:', error);
+                  toast.error('Failed to start reinspection: ' + error.message);
+                }
+              }}
+            >
+              Start Reinspection
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Room Assignment Modal */}
       <Dialog open={!!editingUniversity} onOpenChange={(open) => !open && setEditingUniversity(null)}>
