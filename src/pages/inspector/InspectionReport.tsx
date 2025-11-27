@@ -232,53 +232,53 @@ export default function InspectionReport() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted print:bg-white">
       {/* Header */}
-      <div className="bg-primary text-primary-foreground p-4 print:bg-white print:text-black print:border-b-2">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <div className="bg-primary text-primary-foreground p-3 sm:p-4 print:bg-white print:text-black print:border-b-2">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <Button
               variant="ghost"
               size="icon"
-              className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden"
+              className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden shrink-0"
               onClick={() => navigate(-1)}
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-bold flex items-center gap-2 truncate">
                 Inspection Report
                 {inspection.is_reinspection && (
-                  <Badge className="bg-amber-500 text-white">Reinspection</Badge>
+                  <Badge className="bg-amber-500 text-white text-xs">Reinspect</Badge>
                 )}
               </h1>
-              <p className="text-primary-foreground/70 print:text-gray-600">
+              <p className="text-xs sm:text-sm text-primary-foreground/70 print:text-gray-600 truncate">
                 Room {inspection.rooms?.room_number} • {inspection.rooms?.universities?.name}
               </p>
             </div>
           </div>
-          <div className="flex gap-2 print:hidden">
-            <Button variant="secondary" size="sm" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-2" />
-              Print
+          <div className="flex gap-2 print:hidden shrink-0">
+            <Button variant="secondary" size="sm" onClick={handlePrint} className="text-xs sm:text-sm">
+              <Printer className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Print</span>
             </Button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto p-6 space-y-6">
+      <div className="max-w-6xl mx-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
         {/* Score Overview */}
         <Card className="overflow-hidden">
           <div className={`h-2 ${statusInfo.bg}`} />
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <CardContent className="p-4 sm:p-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
               {/* Score */}
               <div className="text-center">
-                <div className={`text-7xl font-black ${statusInfo.text}`}>
+                <div className={`text-5xl sm:text-7xl font-black ${statusInfo.text}`}>
                   {score}%
                 </div>
-                <div className={`text-xl font-semibold ${statusInfo.text}`}>
+                <div className={`text-lg sm:text-xl font-semibold ${statusInfo.text}`}>
                   {statusInfo.label}
                 </div>
-                <div className="mt-2 h-3 bg-muted rounded-full overflow-hidden">
+                <div className="mt-2 h-2 sm:h-3 bg-muted rounded-full overflow-hidden">
                   <div 
                     className={`h-full ${statusInfo.bg} transition-all duration-1000`}
                     style={{ width: `${score}%` }}
@@ -287,40 +287,40 @@ export default function InspectionReport() {
               </div>
 
               {/* Issues Summary */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-red-50 rounded-lg p-3 text-center border border-red-200">
-                  <div className="text-3xl font-bold text-red-600">{criticalIssues.length}</div>
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                <div className="bg-red-50 dark:bg-red-950/20 rounded-lg p-2 sm:p-3 text-center border border-red-200 dark:border-red-800">
+                  <div className="text-2xl sm:text-3xl font-bold text-red-600">{criticalIssues.length}</div>
                   <div className="text-xs text-red-700">Critical</div>
                 </div>
-                <div className="bg-orange-50 rounded-lg p-3 text-center border border-orange-200">
-                  <div className="text-3xl font-bold text-orange-600">{highIssues.length}</div>
+                <div className="bg-orange-50 dark:bg-orange-950/20 rounded-lg p-2 sm:p-3 text-center border border-orange-200 dark:border-orange-800">
+                  <div className="text-2xl sm:text-3xl font-bold text-orange-600">{highIssues.length}</div>
                   <div className="text-xs text-orange-700">High</div>
                 </div>
-                <div className="bg-yellow-50 rounded-lg p-3 text-center border border-yellow-200">
-                  <div className="text-3xl font-bold text-yellow-600">{mediumIssues.length}</div>
+                <div className="bg-yellow-50 dark:bg-yellow-950/20 rounded-lg p-2 sm:p-3 text-center border border-yellow-200 dark:border-yellow-800">
+                  <div className="text-2xl sm:text-3xl font-bold text-yellow-600">{mediumIssues.length}</div>
                   <div className="text-xs text-yellow-700">Medium</div>
                 </div>
-                <div className="bg-blue-50 rounded-lg p-3 text-center border border-blue-200">
-                  <div className="text-3xl font-bold text-blue-600">{lowIssues.length}</div>
+                <div className="bg-blue-50 dark:bg-blue-950/20 rounded-lg p-2 sm:p-3 text-center border border-blue-200 dark:border-blue-800">
+                  <div className="text-2xl sm:text-3xl font-bold text-blue-600">{lowIssues.length}</div>
                   <div className="text-xs text-blue-700">Low</div>
                 </div>
               </div>
 
               {/* Room Info */}
-              <div className="space-y-2 text-sm">
+              <div className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm">
                 <div className="flex items-center gap-2">
-                  <Building className="w-4 h-4 text-muted-foreground" />
-                  <span className="font-medium">{inspection.rooms?.universities?.name}</span>
+                  <Building className="w-3 h-3 sm:w-4 sm:h-4 text-muted-foreground" />
+                  <span className="font-medium truncate">{inspection.rooms?.universities?.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <span>{inspection.rooms?.universities?.location}</span>
+                  <MapPin className="w-3 h-3 sm:w-4 sm:h-4 text-muted-foreground" />
+                  <span className="truncate">{inspection.rooms?.universities?.location}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-muted-foreground" />
-                  <span>{new Date(inspection.inspection_date).toLocaleDateString('en-IN', {
+                  <Calendar className="w-3 h-3 sm:w-4 sm:h-4 text-muted-foreground" />
+                  <span className="text-xs sm:text-sm">{new Date(inspection.inspection_date).toLocaleDateString('en-IN', {
                     day: 'numeric',
-                    month: 'long',
+                    month: 'short',
                     year: 'numeric'
                   })}</span>
                 </div>
@@ -329,23 +329,23 @@ export default function InspectionReport() {
                   <span className="font-semibold">{inspection.rooms?.floor}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Room Number:</span>
+                  <span className="text-muted-foreground">Room:</span>
                   <span className="font-semibold">{inspection.rooms?.room_number}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Room Type:</span>
-                  <Badge variant="outline">{inspection.rooms?.room_type?.replace(/_/g, ' ')}</Badge>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-muted-foreground">Type:</span>
+                  <Badge variant="outline" className="text-xs">{inspection.rooms?.room_type?.replace(/_/g, ' ')}</Badge>
                 </div>
                 {aiAnalysis.hostelType && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Hostel Type:</span>
-                    <Badge variant="outline">{aiAnalysis.hostelType === 'boys' ? '👨 Boys Hostel' : '👩 Girls Hostel'}</Badge>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-muted-foreground">Hostel:</span>
+                    <Badge variant="outline" className="text-xs">{aiAnalysis.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</Badge>
                   </div>
                 )}
                 {aiAnalysis.block && (
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Block/Hostel Name:</span>
-                    <span className="font-semibold">{aiAnalysis.block}</span>
+                    <span className="text-muted-foreground">Block:</span>
+                    <span className="font-semibold text-xs sm:text-sm truncate">{aiAnalysis.block}</span>
                   </div>
                 )}
               </div>
@@ -403,7 +403,7 @@ export default function InspectionReport() {
           </Card>
         )}
 
-        {/* Detailed Issues from Database */}
+        {/* Detailed Issues from Database with Evidence */}
         {issues.length > 0 && (
           <Card>
             <CardHeader>
@@ -417,23 +417,47 @@ export default function InspectionReport() {
                 <div 
                   key={issue.id || idx}
                   className={`p-4 rounded-lg border-l-4 ${
-                    issue.severity === 'critical' ? 'bg-red-50 border-red-500' :
-                    issue.severity === 'high' ? 'bg-orange-50 border-orange-500' :
-                    issue.severity === 'medium' ? 'bg-yellow-50 border-yellow-500' :
-                    'bg-blue-50 border-blue-500'
+                    issue.severity === 'critical' ? 'bg-red-50 border-red-500 dark:bg-red-950/20' :
+                    issue.severity === 'high' ? 'bg-orange-50 border-orange-500 dark:bg-orange-950/20' :
+                    issue.severity === 'medium' ? 'bg-yellow-50 border-yellow-500 dark:bg-yellow-950/20' :
+                    'bg-blue-50 border-blue-500 dark:bg-blue-950/20'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Badge className={getSeverityBadge(issue.severity)}>
-                          {issue.severity?.toUpperCase()}
-                        </Badge>
-                        <Badge variant="outline">{issue.category}</Badge>
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <Badge className={getSeverityBadge(issue.severity)}>
+                            {issue.severity?.toUpperCase()}
+                          </Badge>
+                          <Badge variant="outline">{issue.category}</Badge>
+                        </div>
+                        <h4 className="font-semibold text-foreground">{issue.title}</h4>
+                        <p className="text-sm text-muted-foreground mt-1">{issue.description}</p>
                       </div>
-                      <h4 className="font-semibold text-foreground">{issue.title}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">{issue.description}</p>
                     </div>
+                    
+                    {/* Evidence Photos/Videos */}
+                    {issue.evidence_media_ids && issue.evidence_media_ids.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <Camera className="w-4 h-4" />
+                          Evidence ({issue.evidence_media_ids.length})
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                          {issue.evidence_media_ids.map((url: string, mediaIdx: number) => (
+                            <div key={mediaIdx} className="relative aspect-square rounded-lg overflow-hidden border">
+                              <img
+                                src={url}
+                                alt={`Evidence ${mediaIdx + 1}`}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
