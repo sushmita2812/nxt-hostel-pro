@@ -334,54 +334,54 @@ export default function InspectorDashboard() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-md border-b-2 border-blue-600">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <div className="flex items-center gap-3">
-                <span className="text-3xl">🔍</span>
-                <div>
-                  <h1 className="text-2xl font-bold text-gray-900">Inspector Portal</h1>
-                  <p className="text-sm text-gray-600">Welcome, {user?.email}</p>
+      <header className="bg-white shadow-md border-b-2 border-blue-600 sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-3 sm:py-4">
+          <div className="flex justify-between items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span className="text-2xl sm:text-3xl shrink-0">🔍</span>
+                <div className="min-w-0">
+                  <h1 className="text-lg sm:text-2xl font-bold text-gray-900 truncate">Inspector Portal</h1>
+                  <p className="text-xs sm:text-sm text-gray-600 truncate">Welcome, {user?.email}</p>
                 </div>
               </div>
             </div>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold"
+              className="px-3 sm:px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold text-sm sm:text-base shrink-0"
             >
-              🚪 Sign Out
+              <span className="hidden sm:inline">🚪 </span>Sign Out
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
         {/* Opening Timeline Notifications */}
         <OpeningTimelineNotification />
         
         {/* BIG PROGRESS CARD */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl shadow-2xl p-8 mb-8">
-          <div className="flex items-center justify-between mb-6">
+        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-xl sm:rounded-2xl shadow-2xl p-4 sm:p-8 mb-4 sm:mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 sm:mb-6">
             <div>
-              <h2 className="text-3xl font-bold mb-2">Overall Progress</h2>
-              <p className="text-blue-100">Across all university assignments 🚀</p>
+              <h2 className="text-xl sm:text-3xl font-bold mb-1 sm:mb-2">Overall Progress</h2>
+              <p className="text-sm sm:text-base text-blue-100">Across all assignments 🚀</p>
             </div>
-            <div className="text-right">
-              <div className="text-6xl font-bold">{totalCompleted}/{totalAssigned}</div>
-              <p className="text-blue-100 text-lg">rooms completed</p>
+            <div className="text-left sm:text-right">
+              <div className="text-4xl sm:text-6xl font-bold">{totalCompleted}/{totalAssigned}</div>
+              <p className="text-blue-100 text-sm sm:text-lg">rooms completed</p>
             </div>
           </div>
           
           {/* Progress Bar */}
-          <div className="bg-blue-800 rounded-full h-6 overflow-hidden mb-3">
+          <div className="bg-blue-800 rounded-full h-4 sm:h-6 overflow-hidden mb-2 sm:mb-3">
             <div 
-              className="bg-white h-full rounded-full transition-all duration-500 flex items-center justify-end pr-3"
+              className="bg-white h-full rounded-full transition-all duration-500 flex items-center justify-end pr-2 sm:pr-3"
               style={{ width: `${Math.min(progressPercent, 100)}%` }}
             >
               {progressPercent > 10 && (
-                <span className="text-blue-600 font-bold text-sm">
+                <span className="text-blue-600 font-bold text-xs sm:text-sm">
                   {progressPercent}%
                 </span>
               )}
@@ -390,46 +390,46 @@ export default function InspectorDashboard() {
         </div>
 
         {/* UNIVERSITY ASSIGNMENTS */}
-        <div className="mb-8">
-          <h3 className="text-xl font-bold text-gray-900 mb-4">📊 University Assignments</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="mb-4 sm:mb-8">
+          <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">📊 University Assignments</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 {universities.map(uni => {
               const totalAssignedRooms = uni.nxtwave_boys_hostel_rooms + uni.nxtwave_girls_hostel_rooms;
               const uniProgress = totalAssignedRooms > 0 ? Math.round((uni.completed_rooms / totalAssignedRooms) * 100) : 0;
               return (
                 <div 
                   key={uni.id}
-                  className={`bg-white rounded-xl shadow-lg p-5 border-2 transition-all hover:shadow-xl ${
+                  className={`bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5 border-2 transition-all hover:shadow-xl ${
                     selectedUniversity?.id === uni.id ? 'border-blue-500' : 'border-transparent'
                   }`}
                 >
                   <div 
-                    className="flex items-start justify-between mb-3"
+                    className="flex items-start justify-between mb-2 sm:mb-3"
                   >
-                    <div className="flex-1">
-                      <h4 className="font-bold text-gray-900 text-lg hover:text-blue-600 transition-colors">{uni.name}</h4>
-                      <p className="text-sm text-gray-500">📍 {uni.location}</p>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-bold text-gray-900 text-base sm:text-lg hover:text-blue-600 transition-colors truncate">{uni.name}</h4>
+                      <p className="text-xs sm:text-sm text-gray-500 truncate">📍 {uni.location}</p>
                     </div>
                   </div>
                   
                   {/* Separate Boys and Girls Hostel Display with Edit Button */}
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 mb-3">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex-1">
-                        <p className="text-xs text-gray-500 uppercase font-semibold mb-2">NxtWave Assigned Rooms</p>
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg sm:rounded-xl p-3 sm:p-4 mb-2 sm:mb-3">
+                    <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-gray-500 uppercase font-semibold mb-2">NxtWave Assigned</p>
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-semibold text-gray-700">👨 Boys Hostel:</span>
-                            <span className="text-2xl font-bold text-blue-600">{uni.nxtwave_boys_hostel_rooms}</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-gray-700 truncate">👨 Boys:</span>
+                            <span className="text-xl sm:text-2xl font-bold text-blue-600">{uni.nxtwave_boys_hostel_rooms}</span>
                           </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-semibold text-gray-700">👩 Girls Hostel:</span>
-                            <span className="text-2xl font-bold text-pink-600">{uni.nxtwave_girls_hostel_rooms}</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-gray-700 truncate">👩 Girls:</span>
+                            <span className="text-xl sm:text-2xl font-bold text-pink-600">{uni.nxtwave_girls_hostel_rooms}</span>
                           </div>
-                          <div className="pt-2 border-t border-blue-200">
-                            <div className="flex items-center justify-between">
+                          <div className="pt-1 sm:pt-2 border-t border-blue-200">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-gray-600">Total:</span>
-                              <span className="text-3xl font-bold text-indigo-700">{totalAssignedRooms}</span>
+                              <span className="text-2xl sm:text-3xl font-bold text-indigo-700">{totalAssignedRooms}</span>
                             </div>
                           </div>
                         </div>
@@ -439,11 +439,11 @@ export default function InspectorDashboard() {
                           e.stopPropagation();
                           openEditModal(uni);
                         }}
-                        className="flex flex-col items-center gap-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shadow-lg ml-3"
+                        className="flex flex-col items-center gap-0.5 sm:gap-1 px-2 sm:px-4 py-2 sm:py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg sm:rounded-xl transition-colors shadow-lg shrink-0"
                         title="Modify room assignment"
                       >
-                        <Settings className="w-6 h-6" />
-                        <span className="text-xs font-semibold">Edit</span>
+                        <Settings className="w-4 h-4 sm:w-6 sm:h-6" />
+                        <span className="text-[10px] sm:text-xs font-semibold">Edit</span>
                       </button>
                     </div>
                   </div>
@@ -505,22 +505,22 @@ export default function InspectorDashboard() {
                   </div>
 
                   {/* Start Inspection Buttons for Boys and Girls Hostels */}
-                  <div className="mt-4">
+                  <div className="mt-3 sm:mt-4">
                     <p className="text-xs text-gray-600 font-semibold mb-2">Start Inspection</p>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'boys' } })}
-                        className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                        className="px-2 sm:px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
                       >
-                        👨 Boys Hostel
+                        👨 Boys
                       </button>
                       <button
                         type="button"
                         onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'girls' } })}
-                        className="px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                        className="px-2 sm:px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
                       >
-                        👩 Girls Hostel
+                        👩 Girls
                       </button>
                     </div>
                   </div>
@@ -558,158 +558,166 @@ export default function InspectorDashboard() {
         </div>
         
         {/* STATS CARDS */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500 hover:shadow-2xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-gray-500 text-sm font-bold uppercase">Completed</h3>
-                <p className="text-4xl font-bold text-green-600 mt-2">{totalCompleted}</p>
-                <p className="text-xs text-gray-500 mt-1">Total rooms</p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-4 sm:mb-8">
+          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-green-500 hover:shadow-2xl transition-shadow">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
+              <div className="flex-1">
+                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Completed</h3>
+                <p className="text-2xl sm:text-4xl font-bold text-green-600 mt-1 sm:mt-2">{totalCompleted}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Total rooms</p>
               </div>
-              <div className="text-5xl">✅</div>
+              <div className="text-3xl sm:text-5xl">✅</div>
             </div>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-yellow-500 hover:shadow-2xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-gray-500 text-sm font-bold uppercase">Pending</h3>
-                <p className="text-4xl font-bold text-yellow-600 mt-2">{pendingRooms}</p>
-                <p className="text-xs text-gray-500 mt-1">Remaining rooms</p>
+          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-yellow-500 hover:shadow-2xl transition-shadow">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
+              <div className="flex-1">
+                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Pending</h3>
+                <p className="text-2xl sm:text-4xl font-bold text-yellow-600 mt-1 sm:mt-2">{pendingRooms}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Remaining</p>
               </div>
-              <div className="text-5xl">⏳</div>
+              <div className="text-3xl sm:text-5xl">⏳</div>
             </div>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-purple-500 hover:shadow-2xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-gray-500 text-sm font-bold uppercase">Avg Time/Room</h3>
-                <p className="text-4xl font-bold text-purple-600 mt-2">{avgTimePerRoom}m</p>
-                <p className="text-xs text-gray-500 mt-1">🎯 Target: 3 min</p>
+          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-purple-500 hover:shadow-2xl transition-shadow">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
+              <div className="flex-1">
+                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Avg Time</h3>
+                <p className="text-2xl sm:text-4xl font-bold text-purple-600 mt-1 sm:mt-2">{avgTimePerRoom}m</p>
+                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Per room</p>
               </div>
-              <div className="text-5xl">⚡</div>
+              <div className="text-3xl sm:text-5xl">⚡</div>
             </div>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-500 hover:shadow-2xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-gray-500 text-sm font-bold uppercase">Critical Issues</h3>
-                <p className="text-4xl font-bold text-red-600 mt-2">{criticalIssuesFound}</p>
-                <p className="text-xs text-gray-500 mt-1">Found today</p>
+          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-red-500 hover:shadow-2xl transition-shadow">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
+              <div className="flex-1">
+                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Critical</h3>
+                <p className="text-2xl sm:text-4xl font-bold text-red-600 mt-1 sm:mt-2">{criticalIssuesFound}</p>
+                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Today</p>
               </div>
-              <div className="text-5xl">🚨</div>
+              <div className="text-3xl sm:text-5xl">🚨</div>
             </div>
           </div>
         </div>
         
         {/* PRIMARY ACTION BUTTON */}
-        <div className="mb-8 text-center">
+        <div className="mb-4 sm:mb-8 text-center">
           <button
             onClick={() => navigate('/inspector/inspect/new')}
-            className="px-12 py-6 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-2xl font-bold rounded-2xl hover:from-blue-700 hover:to-indigo-700 shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-200 inline-flex items-center gap-4"
+            className="w-full sm:w-auto px-6 sm:px-12 py-4 sm:py-6 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-lg sm:text-2xl font-bold rounded-xl sm:rounded-2xl hover:from-blue-700 hover:to-indigo-700 shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-200 inline-flex items-center justify-center gap-2 sm:gap-4"
           >
-            <span className="text-4xl">🚀</span>
-            Start New Inspection
+            <span className="text-2xl sm:text-4xl">🚀</span>
+            <span className="truncate">Start New Inspection</span>
           </button>
-          <p className="text-sm text-gray-500 mt-3">
+          <p className="text-xs sm:text-sm text-gray-500 mt-2 sm:mt-3 px-4">
             Click to begin AI-guided room inspection
           </p>
         </div>
         
         {/* FILTER BUTTONS */}
-        <div className="mb-6 space-y-4">
+        <div className="mb-4 sm:mb-6 space-y-3 sm:space-y-4">
           {/* University Filter */}
-          <div className="flex gap-3 flex-wrap items-center">
-            <span className="text-sm font-semibold text-gray-600">Filter by University:</span>
-            <button 
-              onClick={() => setUniversityFilter('all')}
-              className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                universityFilter === 'all' 
-                  ? 'bg-blue-600 text-white shadow-lg' 
-                  : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              All Universities
-            </button>
-            {universities.map(uni => (
+          <div className="space-y-2">
+            <span className="text-xs sm:text-sm font-semibold text-gray-600 block">University:</span>
+            <div className="flex gap-2 flex-wrap">
               <button 
-                key={uni.id}
-                onClick={() => setUniversityFilter(uni.id)}
-                className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                  universityFilter === uni.id 
+                onClick={() => setUniversityFilter('all')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  universityFilter === 'all' 
                     ? 'bg-blue-600 text-white shadow-lg' 
                     : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                {uni.name} ({uni.completed_rooms}/{uni.nxtwave_boys_hostel_rooms + uni.nxtwave_girls_hostel_rooms})
+                All
               </button>
-            ))}
+              {universities.map(uni => (
+                <button 
+                  key={uni.id}
+                  onClick={() => setUniversityFilter(uni.id)}
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all truncate max-w-full ${
+                    universityFilter === uni.id 
+                      ? 'bg-blue-600 text-white shadow-lg' 
+                      : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                  }`}
+                  title={`${uni.name} (${uni.completed_rooms}/${uni.nxtwave_boys_hostel_rooms + uni.nxtwave_girls_hostel_rooms})`}
+                >
+                  <span className="hidden sm:inline">{uni.name} </span>
+                  <span className="sm:hidden">{uni.name.substring(0, 15)}{uni.name.length > 15 ? '...' : ''} </span>
+                  ({uni.completed_rooms}/{uni.nxtwave_boys_hostel_rooms + uni.nxtwave_girls_hostel_rooms})
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Status Filter */}
-          <div className="flex gap-3 flex-wrap">
-            <button 
-              onClick={() => setFilter('all')}
-              className={`px-5 py-3 rounded-lg font-bold transition-all ${
-                filter === 'all' 
-                  ? 'bg-blue-600 text-white shadow-lg' 
-                  : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              All Inspections ({baseFilteredInspections.length})
-            </button>
-            <button 
-              onClick={() => setFilter('completed')}
-              className={`px-5 py-3 rounded-lg font-bold transition-all ${
-                filter === 'completed' 
-                  ? 'bg-green-600 text-white shadow-lg' 
-                  : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              ✅ Completed ({completedCount})
-            </button>
-            <button 
-              onClick={() => setFilter('critical')}
-              className={`px-5 py-3 rounded-lg font-bold transition-all ${
-                filter === 'critical' 
-                  ? 'bg-red-600 text-white shadow-lg' 
-                  : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              🚨 Critical ({criticalCount})
-            </button>
-            <button 
-              onClick={() => setFilter('ready')}
-              className={`px-5 py-3 rounded-lg font-bold transition-all ${
-                filter === 'ready' 
-                  ? 'bg-green-600 text-white shadow-lg' 
-                  : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              🟢 Ready ({readyCount})
-            </button>
+          <div className="space-y-2">
+            <span className="text-xs sm:text-sm font-semibold text-gray-600 block">Status:</span>
+            <div className="flex gap-2 flex-wrap">
+              <button 
+                onClick={() => setFilter('all')}
+                className={`px-3 sm:px-5 py-1.5 sm:py-3 rounded-lg font-bold text-xs sm:text-sm transition-all ${
+                  filter === 'all' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <span className="hidden sm:inline">All </span>({baseFilteredInspections.length})
+              </button>
+              <button 
+                onClick={() => setFilter('completed')}
+                className={`px-3 sm:px-5 py-1.5 sm:py-3 rounded-lg font-bold text-xs sm:text-sm transition-all ${
+                  filter === 'completed' 
+                    ? 'bg-green-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                ✅ <span className="hidden sm:inline">Completed </span>({completedCount})
+              </button>
+              <button 
+                onClick={() => setFilter('critical')}
+                className={`px-3 sm:px-5 py-1.5 sm:py-3 rounded-lg font-bold text-xs sm:text-sm transition-all ${
+                  filter === 'critical' 
+                    ? 'bg-red-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                🚨 <span className="hidden sm:inline">Critical </span>({criticalCount})
+              </button>
+              <button 
+                onClick={() => setFilter('ready')}
+                className={`px-3 sm:px-5 py-1.5 sm:py-3 rounded-lg font-bold text-xs sm:text-sm transition-all ${
+                  filter === 'ready' 
+                    ? 'bg-green-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                🟢 <span className="hidden sm:inline">Ready </span>({readyCount})
+              </button>
+            </div>
           </div>
         </div>
         
         {/* In Progress Inspections */}
         {inProgressCount > 0 && (
-          <div className="mb-6 bg-yellow-50 border-2 border-yellow-300 rounded-xl p-6">
-            <h3 className="text-lg font-bold text-yellow-900 mb-4">⚠️ Resume In-Progress Inspections ({inProgressCount})</h3>
-            <div className="space-y-3">
+          <div className="mb-4 sm:mb-6 bg-yellow-50 border-2 border-yellow-300 rounded-lg sm:rounded-xl p-3 sm:p-6">
+            <h3 className="text-base sm:text-lg font-bold text-yellow-900 mb-3 sm:mb-4">⚠️ Resume In-Progress ({inProgressCount})</h3>
+            <div className="space-y-2 sm:space-y-3">
               {inspections
                 .filter(i => i.status === 'draft')
                 .slice(0, 3)
                 .map(inspection => (
-                  <div key={inspection.id} className="bg-white rounded-lg p-4 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-gray-900">Room {inspection.room_number}</div>
-                      <div className="text-sm text-gray-600">{inspection.university_name}</div>
+                  <div key={inspection.id} className="bg-white rounded-lg p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-gray-900 text-sm sm:text-base truncate">Room {inspection.room_number}</div>
+                      <div className="text-xs sm:text-sm text-gray-600 truncate">{inspection.university_name}</div>
                     </div>
                     <button
                       onClick={() => navigate(`/inspector/inspection/${inspection.id}/session`)}
-                      className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-all"
+                      className="w-full sm:w-auto px-4 sm:px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-sm transition-all"
                     >
                       ▶️ Resume
                     </button>
@@ -719,21 +727,22 @@ export default function InspectorDashboard() {
           </div>
         )}
         
-        {/* INSPECTIONS TABLE */}
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-          <div className="p-6 border-b border-gray-200 bg-gray-50">
+        {/* INSPECTIONS TABLE/CARDS */}
+        <div className="bg-white rounded-lg sm:rounded-xl shadow-lg overflow-hidden">
+          <div className="p-3 sm:p-6 border-b border-gray-200 bg-gray-50">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Recent Inspections</h2>
-                <p className="text-sm text-gray-600 mt-1">Sorted by university name</p>
+                <h2 className="text-lg sm:text-2xl font-bold text-gray-900">Recent Inspections</h2>
+                <p className="text-xs sm:text-sm text-gray-600 mt-1">Sorted by university</p>
               </div>
             </div>
           </div>
           
-          {/* Table */}
+          {/* Desktop Table & Mobile Cards */}
           {paginatedInspections.length > 0 ? (
             <>
-              <div className="overflow-x-auto">
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-gray-100 border-b-2 border-gray-300">
                     <tr>
@@ -848,21 +857,120 @@ export default function InspectorDashboard() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Mobile Card View */}
+              <div className="md:hidden divide-y divide-gray-200">
+                {paginatedInspections.map(inspection => (
+                  <div key={inspection.id} className="p-3 hover:bg-gray-50 transition-colors">
+                    <div className="space-y-3">
+                      {/* University & Room */}
+                      <div>
+                        <div className="font-bold text-gray-900 text-sm">{inspection.university_name}</div>
+                        <div className="flex items-center gap-3 mt-1">
+                          <div className="font-bold text-gray-900">Room {inspection.room_number}</div>
+                          <div className="text-xs text-gray-500">Floor {inspection.floor_number}</div>
+                        </div>
+                      </div>
+
+                      {/* Date & Time */}
+                      <div className="flex items-center gap-4 text-xs text-gray-600">
+                        <span>{formatDate(inspection.created_at)}</span>
+                        <span>{formatTime(inspection.created_at)}</span>
+                      </div>
+
+                      {/* Status & Score */}
+                      <div className="flex items-center justify-between">
+                        <span className={`px-2 py-1 text-xs font-bold rounded-full ${
+                          inspection.status === 'submitted' || inspection.status === 'approved'
+                            ? 'bg-green-100 text-green-800'
+                            : inspection.status === 'requires_reinspection'
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {inspection.status.replace('_', ' ').toUpperCase()}
+                        </span>
+                        {inspection.overall_score ? (
+                          <div className={`text-2xl font-bold ${
+                            inspection.overall_score >= 90 ? 'text-green-600' :
+                            inspection.overall_score >= 70 ? 'text-yellow-600' :
+                            'text-red-600'
+                          }`}>
+                            {inspection.overall_score}%
+                          </div>
+                        ) : (
+                          <span className="text-gray-400 text-sm">N/A</span>
+                        )}
+                      </div>
+
+                      {/* Issues */}
+                      {(inspection.critical_issues_count > 0 || inspection.high_issues_count > 0) && (
+                        <div className="flex flex-wrap gap-2 text-xs">
+                          {inspection.critical_issues_count > 0 && (
+                            <span className="text-red-600 font-bold">
+                              🔴 {inspection.critical_issues_count} Critical
+                            </span>
+                          )}
+                          {inspection.high_issues_count > 0 && (
+                            <span className="text-yellow-600 font-semibold">
+                              🟡 {inspection.high_issues_count} High
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Actions */}
+                      <div className="flex flex-wrap gap-2 pt-2 border-t">
+                        {inspection.status === 'draft' ? (
+                          <button
+                            onClick={() => navigate(`/inspector/inspection/${inspection.id}/session`)}
+                            className="flex-1 px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
+                          >
+                            ▶️ Resume
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
+                              className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-xs transition-colors"
+                            >
+                              View Details
+                            </button>
+                            <button
+                              onClick={() => setReinspectingInspection(inspection)}
+                              className="flex-1 px-3 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Reinspect
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => setDeletingInspection(inspection.id)}
+                          className="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
               
               {/* Pagination */}
               {totalPages > 1 && (
-                <div className="p-4 border-t border-gray-200 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-gray-600">
-                      Showing <strong>{(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, totalInspections)}</strong> of <strong>{totalInspections}</strong>
+                <div className="p-3 sm:p-4 border-t border-gray-200 bg-gray-50">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="text-xs sm:text-sm text-gray-600">
+                      <strong>{(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, totalInspections)}</strong> of <strong>{totalInspections}</strong>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-1 sm:gap-2 flex-wrap justify-center">
                       <button
                         onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                         disabled={currentPage === 1}
-                        className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm"
+                        className="px-3 sm:px-4 py-1.5 sm:py-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs sm:text-sm"
                       >
-                        Previous
+                        Prev
                       </button>
                       {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
                         let page = i + 1;
@@ -874,7 +982,7 @@ export default function InspectorDashboard() {
                           <button
                             key={page}
                             onClick={() => setCurrentPage(page)}
-                            className={`px-4 py-2 rounded-lg font-semibold text-sm ${
+                            className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm ${
                               currentPage === page
                                 ? 'bg-blue-600 text-white'
                                 : 'border border-gray-300 hover:bg-gray-100'
@@ -887,7 +995,7 @@ export default function InspectorDashboard() {
                       <button
                         onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                         disabled={currentPage === totalPages}
-                        className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm"
+                        className="px-3 sm:px-4 py-1.5 sm:py-2 border border-gray-300 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs sm:text-sm"
                       >
                         Next
                       </button>
@@ -897,10 +1005,10 @@ export default function InspectorDashboard() {
               )}
             </>
           ) : (
-            <div className="p-12 text-center">
-              <div className="text-6xl mb-4">📋</div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">No Inspections Yet</h3>
-              <p className="text-gray-600 mb-6">
+            <div className="p-6 sm:p-12 text-center">
+              <div className="text-4xl sm:text-6xl mb-3 sm:mb-4">📋</div>
+              <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">No Inspections Yet</h3>
+              <p className="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6">
                 {filter === 'all' && universityFilter === 'all'
                   ? 'Start your first inspection by clicking the button above'
                   : `No inspections matching the current filters`
@@ -912,7 +1020,7 @@ export default function InspectorDashboard() {
                     setFilter('all');
                     setUniversityFilter('all');
                   }}
-                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold"
+                  className="px-4 sm:px-6 py-2 sm:py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm sm:text-base"
                 >
                   Clear Filters
                 </button>
