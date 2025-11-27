@@ -82,6 +82,13 @@ export default function VideoRecorder({ onVideoRecorded, onBack }: VideoRecorder
         const newTime = t + 1;
         if (newTime === 30) setReminder("Show bathroom now");
         else if (newTime === 50) setReminder("Almost done!");
+        else if (newTime === 55) setReminder("Finishing up...");
+        else if (newTime >= 60) {
+          // Auto-stop at 60 seconds
+          stopRecording();
+          toast.info("Maximum recording time reached (60 seconds)");
+          return 60;
+        }
         else if (newTime > 55) setReminder("");
         return newTime;
       });

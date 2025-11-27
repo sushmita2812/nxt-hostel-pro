@@ -82,6 +82,16 @@ export default function InspectionSession() {
     setCurrentStep('analysis');
     
     try {
+      // Check video size
+      const sizeInMB = blob.size / (1024 * 1024);
+      console.log(`Video size: ${sizeInMB.toFixed(2)} MB`);
+      
+      if (sizeInMB > 15) {
+        toast.error(`Video too large (${sizeInMB.toFixed(2)} MB). Please record a shorter video (max 60 seconds).`);
+        setCurrentStep('recording');
+        return;
+      }
+      
       setAnalysisProgress("Preparing video for AI analysis...");
       
       // Convert blob to base64
@@ -102,24 +112,39 @@ export default function InspectionSession() {
             }
           });
 
-          if (error) throw error;
+          if (error) {
+            console.error('Edge function error:', error);
+            throw new Error(error.message || 'Failed to analyze video');
+          }
           
+          if (data?.error) {
+            console.error('Analysis error:', data.error);
+            throw new Error(data.error);
+          }
+          
+          if (!data?.analysis) {
+            throw new Error('Invalid response from AI analysis');
+          }
+          
+          console.log('Analysis successful:', data);
           setAiAnalysis(data);
           setCurrentStep('confirmation');
         } catch (error) {
           console.error("Error analyzing video:", error);
-          toast.error("Failed to analyze video. Please try again.");
+          const errorMessage = error instanceof Error ? error.message : 'Failed to analyze video';
+          toast.error(errorMessage);
           setCurrentStep('recording');
         }
       };
       
       reader.onerror = () => {
-        toast.error("Failed to process video");
+        toast.error("Failed to process video file");
         setCurrentStep('recording');
       };
     } catch (error) {
       console.error("Error analyzing video:", error);
-      toast.error("Failed to analyze video");
+      const errorMessage = error instanceof Error ? error.message : 'Failed to analyze video';
+      toast.error(errorMessage);
       setCurrentStep('recording');
     }
   };
