@@ -14,6 +14,7 @@ interface StatsCardProps {
   gradientTo: string;
   navigateTo?: string;
   pulsing?: boolean;
+  isCritical?: boolean;
 }
 
 const StatsCard = ({ 
@@ -26,7 +27,8 @@ const StatsCard = ({
   gradientFrom, 
   gradientTo, 
   navigateTo,
-  pulsing 
+  pulsing,
+  isCritical
 }: StatsCardProps) => {
   const navigate = useNavigate();
   
@@ -37,7 +39,9 @@ const StatsCard = ({
       )}
       onClick={() => navigateTo && navigate(navigateTo)}
       style={{
-        background: `linear-gradient(135deg, ${gradientFrom}, ${gradientTo})`
+        background: isCritical
+          ? 'linear-gradient(135deg, hsl(0 84% 60%), hsl(0 72% 51%))'
+          : `linear-gradient(135deg, ${gradientFrom}, ${gradientTo})`
       }}
     >
       {pulsing && (
@@ -137,6 +141,7 @@ export function GlobalStatsCards({
         gradientTo="hsl(0, 72%, 51%)"
         navigateTo="/admin/critical-issues"
         pulsing={criticalIssues > 0}
+        isCritical
       />
       
       <StatsCard
