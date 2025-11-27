@@ -387,7 +387,7 @@ export default function InspectorDashboard() {
                   className={`bg-white rounded-xl shadow-lg p-5 border-2 transition-all hover:shadow-xl cursor-pointer ${
                     selectedUniversity?.id === uni.id ? 'border-blue-500' : 'border-transparent'
                   }`}
-                  onClick={() => setSelectedUniversity(uni)}
+                  onClick={() => navigate('/inspector/new-inspection', { state: { universityId: uni.id, universityName: uni.name } })}
                 >
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">

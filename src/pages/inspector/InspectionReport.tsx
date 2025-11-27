@@ -59,6 +59,8 @@ interface AIAnalysis {
   detailedFindings?: DetailedFinding[];
   recommendations?: Recommendation[];
   conclusion?: string;
+  hostelType?: string;
+  block?: string;
 }
 
 interface ChatMessage {
@@ -294,6 +296,20 @@ export default function InspectionReport() {
                   <span className="text-muted-foreground">Room Type:</span>
                   <Badge variant="outline">{inspection.rooms?.room_type?.replace(/_/g, ' ')}</Badge>
                 </div>
+                {aiAnalysis.hostelType && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Hostel:</span>
+                    <Badge variant="secondary">
+                      {aiAnalysis.hostelType === 'boys' ? '👨 Boys Hostel' : '👩 Girls Hostel'}
+                    </Badge>
+                  </div>
+                )}
+                {aiAnalysis.block && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground">Building/Block:</span>
+                    <span className="font-medium">{aiAnalysis.block}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Floor:</span>
                   <span>{inspection.rooms?.floor}</span>
