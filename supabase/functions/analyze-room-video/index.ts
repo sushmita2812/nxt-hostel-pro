@@ -137,16 +137,33 @@ serve(async (req) => {
 });
 
 function generateComprehensiveChecklist(config: any) {
-  const { capacity, hasAc, hostelType } = config;
-  const sharing = capacity || 2;
+  const { capacity, hasAc, hostelType, sharing } = config;
+
+  // Derive sharing count robustly:
+  // 1) Use numeric capacity when available
+  // 2) Otherwise, try to parse the leading number from room_type string like "2_sharing_ac"
+  // 3) Fallback to 2 if nothing else works
+  let sharingCount = typeof capacity === 'number' && capacity > 0 ? capacity : 0;
+  if (!sharingCount && typeof sharing === 'string') {
+    const match = sharing.match(/^(\d+)/);
+    if (match) {
+      const parsed = parseInt(match[1], 10);
+      if (!Number.isNaN(parsed) && parsed > 0) {
+        sharingCount = parsed;
+      }
+    }
+  }
+  if (!sharingCount) {
+    sharingCount = 2;
+  }
 
   const checklist: any = {
     bedroom_furniture: {
-      beds: { expected: sharing, critical: true, per_student: true },
-      study_tables: { expected: sharing, critical: true, per_student: true },
-      study_chairs: { expected: sharing, critical: true, per_student: true },
-      wardrobes: { expected: sharing, critical: true, per_student: true },
-      mattresses: { expected: sharing, critical: true, per_student: true },
+      beds: { expected: sharingCount, critical: true, per_student: true },
+      study_tables: { expected: sharingCount, critical: true, per_student: true },
+      study_chairs: { expected: sharingCount, critical: true, per_student: true },
+      wardrobes: { expected: sharingCount, critical: true, per_student: true },
+      mattresses: { expected: sharingCount, critical: true, per_student: true },
     },
     cooling_system: hasAc 
       ? { 
@@ -164,8 +181,8 @@ function generateComprehensiveChecklist(config: any) {
       bathroom_door: { expected: 1, priority: 'high', check_lock: true },
     },
     electrical_fixtures: {
-      lights: { expected: sharing >= 3 ? 3 : 2, priority: 'high' },
-      power_sockets: { expected: sharing * 2, critical: true },
+      lights: { expected: sharingCount >= 3 ? 3 : 2, priority: 'high' },
+      power_sockets: { expected: sharingCount * 2, critical: true },
       switchboard: { expected: 1, priority: 'high' },
     },
     doors_windows: {
@@ -175,7 +192,7 @@ function generateComprehensiveChecklist(config: any) {
   };
 
   // Premium room features
-  if (sharing === 2 || hasAc) {
+  if (sharingCount === 2 || hasAc) {
     checklist.bathroom_fixtures.geyser = { expected: 1, priority: 'medium' };
   }
 
@@ -193,10 +210,23 @@ function generateComprehensiveChecklist(config: any) {
 }
 
 function buildComprehensivePrompt(config: any, checklist: any) {
-  const { capacity, hasAc, hostelType } = config;
-  const sharing = capacity || 2;
+  const { capacity, hasAc, hostelType, sharing } = config;
 
-  return `Analyze this ${sharing}-sharing ${hasAc ? 'AC' : 'Non-AC'} ${hostelType} hostel room video.
+  let sharingCount = typeof capacity === 'number' && capacity > 0 ? capacity : 0;
+  if (!sharingCount && typeof sharing === 'string') {
+    const match = sharing.match(/^(\d+)/);
+    if (match) {
+      const parsed = parseInt(match[1], 10);
+      if (!Number.isNaN(parsed) && parsed > 0) {
+        sharingCount = parsed;
+      }
+    }
+  }
+  if (!sharingCount) {
+    sharingCount = 2;
+  }
+
+  return `Analyze this ${sharingCount}-sharing ${hasAc ? 'AC' : 'Non-AC'} ${hostelType} hostel room video.
 
 CRITICAL INSTRUCTIONS (follow ALL of these strictly):
 - Check EVERY item in the checklist below.
