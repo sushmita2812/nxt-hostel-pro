@@ -395,10 +395,13 @@ export default function AdminDashboard() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>University & Location</TableHead>
-                    <TableHead className="text-center">Total Rooms</TableHead>
+                    <TableHead className="text-center">NxtWave Rooms</TableHead>
                     <TableHead className="text-center">Inspected</TableHead>
-                    <TableHead className="text-center">Avg Score</TableHead>
-                    <TableHead className="text-center">Critical Issues</TableHead>
+                    <TableHead className="text-center">
+                      <div>Avg Score</div>
+                      <div className="text-xs font-normal text-muted-foreground">(Inspected Rooms)</div>
+                    </TableHead>
+                    <TableHead className="text-center">Critical Rooms</TableHead>
                     <TableHead className="text-center">Ready Rooms</TableHead>
                     <TableHead className="text-center">Opening Date</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -429,10 +432,14 @@ export default function AdminDashboard() {
                         </div>
                       </TableCell>
                       <TableCell className="text-center">
-                        <div className="flex flex-col items-center gap-1">
-                          <span className={getScoreColor(uni.avgScore)}>{uni.avgScore}%</span>
-                          {getStatusBadge(uni.avgScore)}
-                        </div>
+                        {uni.inspectedCount > 0 ? (
+                          <div className="flex flex-col items-center gap-1">
+                            <span className={getScoreColor(uni.avgScore)}>{uni.avgScore}%</span>
+                            {getStatusBadge(uni.avgScore)}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">N/A</span>
+                        )}
                       </TableCell>
                       <TableCell className="text-center">
                         {uni.criticalCount > 0 ? (

@@ -272,7 +272,7 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
                   <TableRow 
                     key={inspection.id}
                     className="hover:bg-muted/50 cursor-pointer"
-                    onClick={() => navigate(`/admin/inspection/${inspection.id}`)}
+                    onClick={() => navigate(`/inspector/inspection/${inspection.id}/report`)}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Checkbox
@@ -374,7 +374,7 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
                         <Button 
                           size="sm" 
                           variant="ghost"
-                          onClick={() => navigate(`/inspector/inspection-report/${inspection.id}`)}
+                          onClick={() => navigate(`/inspector/inspection/${inspection.id}/report`)}
                         >
                           <Eye className="h-4 w-4 mr-1" />
                           View
@@ -386,9 +386,9 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => navigate(`/inspector/inspection-report/${inspection.id}`)}>
+                            <DropdownMenuItem onClick={() => navigate(`/inspector/inspection/${inspection.id}/report`)}>
                               <Eye className="h-4 w-4 mr-2" />
-                              View Details
+                              View Report
                             </DropdownMenuItem>
                             <DropdownMenuItem>
                               <Download className="h-4 w-4 mr-2" />
