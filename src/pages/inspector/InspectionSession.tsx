@@ -245,25 +245,26 @@ export default function InspectionSession() {
 
       if (videoError) throw videoError;
 
-      // Upload evidence photos
-      const photoUrls = await Promise.all(
+      // Upload evidence photos/videos and keep storage paths
+      const photoPaths = await Promise.all(
         evidencePhotos.map(async (photo, idx) => {
-          const photoPath = `${inspectionId}/evidence_${idx}_${Date.now()}.jpg`;
+          const isVideo = photo.type.startsWith('video/');
+          const defaultExt = isVideo ? 'webm' : 'jpg';
+          const nameExt = photo.name?.split('.').pop();
+          const ext = (nameExt || defaultExt).toLowerCase();
+          const safeExt = ext.length <= 5 ? ext : defaultExt;
+          const photoPath = `${inspectionId}/evidence_${idx}_${Date.now()}.${safeExt}`;
+
           const { error } = await supabase.storage
             .from('inspection-media')
             .upload(photoPath, photo);
-          
+
           if (error) throw error;
-          
-          const { data } = supabase.storage
-            .from('inspection-media')
-            .getPublicUrl(photoPath);
-          
-          return data.publicUrl;
+          return photoPath;
         })
       );
 
-      // Save to inspection_media table
+      // Save to inspection_media table with correct media types and paths
       await supabase.from('inspection_media').insert([
         {
           inspection_id: inspectionId!,
@@ -272,27 +273,38 @@ export default function InspectionSession() {
           file_name: 'room_video.webm',
           file_size: recordedVideo!.blob.size
         },
-        ...photoUrls.map((url, idx) => ({
-          inspection_id: inspectionId!,
-          media_type: 'image',
-          storage_path: url,
-          file_name: `evidence_${idx}.jpg`,
-          file_size: evidencePhotos[idx].size
-        }))
+        ...photoPaths.map((path, idx) => {
+          const isVideo = evidencePhotos[idx].type.startsWith('video/');
+          const defaultExt = isVideo ? 'webm' : 'jpg';
+          const nameExt = evidencePhotos[idx].name?.split('.').pop();
+          const ext = (nameExt || defaultExt).toLowerCase();
+          const safeExt = ext.length <= 5 ? ext : defaultExt;
+
+          return {
+            inspection_id: inspectionId!,
+            media_type: isVideo ? 'video' : 'image',
+            storage_path: path,
+            file_name: evidencePhotos[idx].name || `evidence_${idx}.${safeExt}`,
+            file_size: evidencePhotos[idx].size
+          };
+        })
       ]);
 
-      // Save issues to database
+      // Save issues to database, including reasoning and linking all evidence paths
       const issuesToSave = confirmedIssues
         .filter(i => i.confirmed)
         .map(issue => ({
           inspection_id: inspectionId!,
           room_id: inspection.room_id,
           title: issue.item || issue.issue,
-          description: issue.student_impact || issue.issue,
+          description: [
+            issue.student_impact || issue.issue,
+            issue.reasoning ? `Reason: ${issue.reasoning}` : null,
+          ].filter(Boolean).join(' '),
           severity: issue.severity,
           category: 'video_inspection',
           status: 'open' as const,
-          evidence_media_ids: photoUrls
+          evidence_media_ids: photoPaths,
         }));
 
       if (issuesToSave.length > 0) {
@@ -314,11 +326,19 @@ export default function InspectionSession() {
 
         const mediaFilesForReport = [
           { type: 'video', path: videoPath, name: 'room_video.webm' },
-          ...photoUrls.map((url, idx) => ({
-            type: 'image',
-            path: url,
-            name: `evidence_${idx}.jpg`,
-          })),
+          ...photoPaths.map((path, idx) => {
+            const isVideo = evidencePhotos[idx].type.startsWith('video/');
+            const defaultExt = isVideo ? 'webm' : 'jpg';
+            const nameExt = evidencePhotos[idx].name?.split('.').pop();
+            const ext = (nameExt || defaultExt).toLowerCase();
+            const safeExt = ext.length <= 5 ? ext : defaultExt;
+
+            return {
+              type: isVideo ? 'video' : 'image',
+              path,
+              name: evidencePhotos[idx].name || `evidence_${idx}.${safeExt}`,
+            };
+          }),
         ];
 
         const { data: reportResponse, error: reportError } = await supabase.functions.invoke('generate-inspection-report', {
