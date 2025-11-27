@@ -13,73 +13,25 @@ serve(async (req) => {
   }
 
   try {
-    const { videoPath, roomConfig, inspectionId } = await req.json();
+    const { videoBase64, roomConfig, inspectionId } = await req.json();
     
     const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
     if (!geminiApiKey) {
       throw new Error('GEMINI_API_KEY not configured');
     }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-
     console.log('Analyzing video for room config:', roomConfig);
 
-    // Download video from Supabase Storage
-    const videoResponse = await fetch(
-      `${supabaseUrl}/storage/v1/object/inspection-media/${videoPath}`,
-      {
-        headers: {
-          'Authorization': `Bearer ${supabaseServiceKey}`,
-        },
-      }
-    );
-
-    if (!videoResponse.ok) {
-      throw new Error('Failed to download video from storage');
-    }
-
-    const videoBlob = await videoResponse.blob();
-    const videoArrayBuffer = await videoBlob.arrayBuffer();
-    const videoData = new Uint8Array(videoArrayBuffer);
+    // Extract base64 data (remove data:video/webm;base64, prefix)
+    const base64Data = videoBase64.split(',')[1];
 
     // Generate dynamic checklist based on room configuration
     const checklist = generateChecklist(roomConfig);
 
-    // Upload video to Gemini File API
-    const uploadResponse = await fetch(
-      `https://generativelanguage.googleapis.com/upload/v1beta/files?key=${geminiApiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'X-Goog-Upload-Protocol': 'resumable',
-          'X-Goog-Upload-Command': 'start',
-          'X-Goog-Upload-Header-Content-Type': 'video/webm',
-        },
-      }
-    );
-
-    const uploadUrl = uploadResponse.headers.get('X-Goog-Upload-URL');
-    if (!uploadUrl) throw new Error('Failed to get upload URL');
-
-    // Upload video data to Gemini
-    await fetch(uploadUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Length': videoData.length.toString(),
-        'X-Goog-Upload-Command': 'upload, finalize',
-      },
-      body: videoData,
-    });
-
-    // Get file URI
-    const fileResponse = await fetch(uploadUrl.replace('upload', 'v1beta/files') + '?key=' + geminiApiKey);
-    const fileData = await fileResponse.json();
-    const fileUri = fileData.file?.uri;
-
-    // Analyze video with Gemini 2.0 Flash
+    // Build analysis prompt
     const prompt = buildAnalysisPrompt(roomConfig, checklist);
     
+    // Analyze video with Gemini 2.0 Flash using inline base64 data
     const analysisResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${geminiApiKey}`,
       {
@@ -89,7 +41,12 @@ serve(async (req) => {
           contents: [{
             parts: [
               { text: prompt },
-              { fileData: { mimeType: 'video/webm', fileUri } }
+              { 
+                inlineData: { 
+                  mimeType: 'video/webm', 
+                  data: base64Data
+                } 
+              }
             ]
           }],
           generationConfig: {

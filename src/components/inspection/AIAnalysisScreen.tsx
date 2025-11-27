@@ -45,7 +45,7 @@ export default function AIAnalysisScreen({ progress }: AIAnalysisScreenProps) {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          This may take 30-90 seconds. Please wait...
+          Expected time: 30-60 seconds. Please wait...
         </p>
       </div>
     </div>
