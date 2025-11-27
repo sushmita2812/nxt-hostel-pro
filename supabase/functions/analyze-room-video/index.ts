@@ -31,18 +31,18 @@ serve(async (req) => {
     console.log(`Video size: ${videoSizeInMB.toFixed(2)} MB`);
     
     if (videoSizeInMB > 15) {
-      throw new Error(`Video too large (${videoSizeInMB.toFixed(2)} MB). Please record a shorter video (max 15 MB).`);
+      throw new Error(`Video too large (${videoSizeInMB.toFixed(2)} MB). Please record a shorter video (max 2 minutes).`);
     }
 
-    // Generate dynamic checklist based on room configuration
-    const checklist = generateChecklist(roomConfig);
+    // Generate comprehensive checklist based on room configuration
+    const checklist = generateComprehensiveChecklist(roomConfig);
 
     // Build analysis prompt
-    const prompt = buildAnalysisPrompt(roomConfig, checklist);
+    const prompt = buildComprehensivePrompt(roomConfig, checklist);
     
     console.log('Sending video to Gemini for analysis...');
     
-    // Analyze video with Gemini 2.0 Flash (stable, faster model)
+    // Analyze video with Gemini 2.0 Flash
     const analysisResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`,
       {
@@ -61,8 +61,8 @@ serve(async (req) => {
             ]
           }],
           generationConfig: {
-            temperature: 0.3,
-            maxOutputTokens: 2500,
+            temperature: 0.2,
+            maxOutputTokens: 3500,
             responseMimeType: 'application/json',
           }
         })
@@ -80,7 +80,6 @@ serve(async (req) => {
     const analysisData = await analysisResponse.json();
     console.log('Gemini response received');
     
-    // Check for error in response
     if (analysisData.error) {
       console.error('Gemini error:', analysisData.error);
       throw new Error(`Gemini error: ${analysisData.error.message || 'Unknown error'}`);
@@ -95,13 +94,10 @@ serve(async (req) => {
 
     console.log('Response text length:', responseText.length);
 
-    // Parse JSON response - with responseMimeType set, it should be valid JSON
     let analysisResult;
     try {
-      // Try direct parse first (since we set responseMimeType)
       analysisResult = JSON.parse(responseText);
     } catch (e) {
-      // Fallback: try to extract JSON from markdown or text
       console.log('Direct parse failed, trying to extract JSON...');
       const jsonMatch = responseText.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {
@@ -113,7 +109,6 @@ serve(async (req) => {
 
     console.log('Analysis parsed successfully');
 
-    // Calculate quality score
     const qualityScore = calculateQualityScore(analysisResult, checklist);
 
     console.log('Quality score calculated:', qualityScore);
@@ -140,132 +135,162 @@ serve(async (req) => {
   }
 });
 
-function generateChecklist(config: any) {
-  const { sharing, hasAc, hostelType, capacity } = config;
-  const sharingCount =
-    typeof capacity === "number" && capacity > 0
-      ? capacity
-      : parseInt(String(sharing).split("_")[0]) || 2;
+function generateComprehensiveChecklist(config: any) {
+  const { capacity, hasAc, hostelType } = config;
+  const sharing = capacity || 2;
 
   const checklist: any = {
-    furniture: {
-      beds: { expected: sharingCount, critical: true },
-      study_tables: { expected: sharingCount, critical: true },
-      study_chairs: { expected: sharingCount, critical: true },
-      wardrobes: { expected: sharingCount, critical: true },
-      mattresses: { expected: sharingCount, critical: true },
+    bedroom_furniture: {
+      beds: { expected: sharing, critical: true, per_student: true },
+      study_tables: { expected: sharing, critical: true, per_student: true },
+      study_chairs: { expected: sharing, critical: true, per_student: true },
+      wardrobes: { expected: sharing, critical: true, per_student: true },
+      mattresses: { expected: sharing, critical: true, per_student: true },
     },
-    cooling: hasAc 
-      ? { ac_unit: { expected: 1, priority: 'high' } }
-      : { ceiling_fan: { expected: 1, critical: true, checkWobble: true } },
-    bathroom: {
-      toilet: { expected: 1, critical: true },
-      washbasin: { expected: 1, priority: 'high' },
-      shower: { expected: 1, priority: 'high' },
+    cooling_system: hasAc 
+      ? { 
+          ac_unit: { expected: 1, priority: 'high', check_cooling: true },
+          ceiling_fan: { expected: 0, priority: 'optional' }
+        }
+      : { 
+          ceiling_fan: { expected: 1, critical: true, check_wobble: true, check_speeds: true }
+        },
+    bathroom_fixtures: {
+      toilet: { expected: 1, critical: true, check_flush: true },
+      washbasin: { expected: 1, priority: 'high', check_water: true },
+      shower: { expected: 1, priority: 'high', check_water: true },
       mirror: { expected: 1, priority: 'medium' },
-      bathroom_door: { expected: 1, priority: 'high' },
+      bathroom_door: { expected: 1, priority: 'high', check_lock: true },
     },
-    electrical: {
-      lights: { expected: sharingCount >= 3 ? 3 : 2, priority: 'high' },
-      power_sockets: { expected: sharingCount * 2, critical: true },
+    electrical_fixtures: {
+      lights: { expected: sharing >= 3 ? 3 : 2, priority: 'high' },
+      power_sockets: { expected: sharing * 2, critical: true },
+      switchboard: { expected: 1, priority: 'high' },
     },
     doors_windows: {
-      main_door: { expected: 1, critical: true, checkLock: true },
-      windows: { expected: 1, priority: 'high', checkGlass: true },
-    }
+      main_door: { expected: 1, critical: true, check_lock: true },
+      windows: { expected: 2, priority: 'high', check_glass: true },
+    },
   };
 
-  // Add premium room features
-  if (sharingCount === 2 && hasAc) {
-    checklist.bathroom.geyser = { expected: 1, priority: 'medium' };
+  // Premium room features
+  if (sharing === 2 || hasAc) {
+    checklist.bathroom_fixtures.geyser = { expected: 1, priority: 'medium' };
   }
 
-  // Add girls hostel security
+  // Girls hostel security
   if (hostelType === 'girls') {
-    checklist.security = {
+    checklist.security_items = {
       heavy_duty_lock: { expected: 1, critical: true },
-      window_locks: { expected: 1, priority: 'high' },
+      window_locks: { expected: 2, priority: 'high' },
       safety_chain: { expected: 1, priority: 'high' },
+      peephole: { expected: 1, priority: 'medium' },
     };
   }
 
   return checklist;
 }
 
-function buildAnalysisPrompt(config: any, checklist: any) {
-  return `Analyze this ${config.sharing} ${config.hasAc ? 'AC' : 'Non-AC'} ${config.hostelType} hostel room video. Be thorough but concise.
+function buildComprehensivePrompt(config: any, checklist: any) {
+  const { capacity, hasAc, hostelType } = config;
+  const sharing = capacity || 2;
 
-Expected items (full checklist you MUST use for comparison): ${JSON.stringify(checklist, null, 2)}
+  return `Analyze this ${sharing}-sharing ${hasAc ? 'AC' : 'Non-AC'} ${hostelType} hostel room video.
 
-Your tasks:
-1. For EVERY item in the checklist, count exactly how many you see (beds, study_tables, study_chairs, wardrobes, mattresses, fan/AC, lights, power_sockets, bathroom and security items).
-2. Assess condition of each item (good/poor/broken) and note visible damage or malfunction.
-3. Identify safety hazards (exposed wiring, broken glass, wobbly fan, cracks, water leakage, unsafe locks).
-4. Score cleanliness (0-100 based on walls, floor, dust, stains, clutter).
-5. For EVERY checklist item where the found count does NOT match "expected" OR condition is not "good", create an entry in either "discrepancies" (for missing/extra counts) or "condition_issues" (for damage, hazards, or functional problems). Do not skip any mismatched item.
+CRITICAL: Check EVERY item in checklist. For ANY mismatch in count OR condition, create an issue.
 
-SEVERITY RULES:
-- CRITICAL: Missing beds/tables/chairs/wardrobes, missing/wobbling fan (non-AC), exposed wiring, broken glass, non-functional toilet, structural cracks, missing security items (girls hostel)
-- HIGH: AC not working, insufficient power sockets, non-functional lights/taps, weak door lock, water seepage
-- MEDIUM: Stained mattress, wobbly furniture, cracked mirror, slow drainage, minor wall damage, cleanliness 50-69%
-- LOW: Minor cosmetic damage, cleanliness 70-85%, one non-working light
+CHECKLIST:
+${JSON.stringify(checklist, null, 2)}
 
-Respond ONLY with valid JSON (no markdown). Make sure "discrepancies" and "condition_issues" together cover ALL items that are missing, extra, damaged, unsafe, or dirty:
+REQUIRED COUNTS:
+- Beds: ${sharing} (1 per student) - CRITICAL
+- Study Tables: ${sharing} (1 per student) - CRITICAL
+- Study Chairs: ${sharing} (1 per student) - CRITICAL
+- Wardrobes: ${sharing} (1 per student) - CRITICAL
+- Mattresses: ${sharing} (1 per student) - CRITICAL
+${hasAc ? `- AC Unit: 1 - HIGH priority` : `- Ceiling Fan: 1 - CRITICAL (only cooling)`}
+- Lights: ${sharing >= 3 ? 3 : 2}
+- Power Sockets: ${sharing * 2} minimum (2 per student) - CRITICAL
+- Toilet: 1 - CRITICAL
+- Washbasin: 1 - HIGH
+- Shower: 1 - HIGH
+- Mirror: 1 - MEDIUM
+- Bathroom Door: 1 with lock - HIGH
+- Main Door: 1 with lock - CRITICAL
+- Windows: 2 - HIGH
+${hostelType === 'girls' ? '- Heavy Duty Lock: 1 - CRITICAL\n- Window Locks: 2 - HIGH\n- Safety Chain: 1 - HIGH' : ''}
+
+SEVERITY:
+- CRITICAL: Missing beds/tables/chairs/wardrobes, wobbling fan (non-AC), exposed wiring, broken glass, non-functional toilet, structural cracks${hostelType === 'girls' ? ', missing security items' : ''}
+- HIGH: AC not working (AC room), insufficient sockets, non-functional fixtures, weak door lock, water seepage
+- MEDIUM: Stained mattress (usable), wobbly furniture (functional), cracked mirror, minor cracks, cleanliness 50-69%
+- LOW: Minor cosmetic damage, cleanliness 70-85%
+
+Create "discrepancies" for count mismatches, "condition_issues" for damage/hazards. Set requires_photo=true for ALL issues.
+
+JSON format:
 {
   "items_found": {
     "beds": {"count": X, "condition": "good/poor/broken", "issues": []},
     "study_tables": {"count": X, "condition": "good/poor/broken", "issues": []},
     "study_chairs": {"count": X, "condition": "good/poor/broken", "issues": []},
     "wardrobes": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "ceiling_fan": {"count": X, "condition": "good/poor/broken", "wobbling": true/false, "issues": []},
+    "mattresses": {"count": X, "condition": "good/poor/broken", "issues": []},
+    ${hasAc ? '"ac_unit": {"count": X, "condition": "good/poor/broken", "working": true/false, "issues": []},' : '"ceiling_fan": {"count": X, "condition": "good/poor/broken", "wobbling": true/false, "issues": []},'}
     "power_sockets": {"count": X, "issues": []},
-    "lights": {"count": X, "working": true/false}
+    "lights": {"count": X, "working": true/false},
+    "toilet": {"count": X, "condition": "good/poor/broken", "issues": []},
+    "washbasin": {"count": X, "condition": "good/poor/broken", "issues": []},
+    "shower": {"count": X, "condition": "good/poor/broken", "issues": []},
+    "mirror": {"count": X, "condition": "good/poor/broken", "issues": []},
+    "bathroom_door": {"count": X, "lock_working": true/false, "issues": []},
+    "main_door": {"count": X, "lock_strong": true/false, "issues": []},
+    "windows": {"count": X, "glass_intact": true/false, "issues": []}
+    ${hostelType === 'girls' ? ',"heavy_duty_lock": {"count": X, "issues": []}, "window_locks": {"count": X, "issues": []}, "safety_chain": {"count": X, "issues": []}' : ''}
   },
   "discrepancies": [
     {
       "item": "beds",
-      "expected": 4,
-      "found": 3,
+      "expected": ${sharing},
+      "found": X,
       "severity": "critical",
-      "student_impact": "One student has nowhere to sleep",
-      "reasoning": "Missing essential furniture",
-      "confirmation_question": "I see only 3 beds. Is 1 bed actually missing?"
+      "student_impact": "Description of impact",
+      "reasoning": "Why this is an issue",
+      "confirmation_question": "Confirm with inspector"
     }
   ],
   "condition_issues": [
     {
-      "item": "ceiling_fan",
-      "issue": "Wobbling badly",
-      "severity": "critical",
-      "safety_hazard": true,
-      "student_impact": "Fan could fall and injure students",
+      "item": "item_name",
+      "issue": "Specific problem",
+      "severity": "critical/high/medium/low",
+      "safety_hazard": true/false,
+      "student_impact": "How this affects students",
       "requires_photo": true,
-      "photo_instruction": "Take photo of fan, record video showing wobble"
+      "photo_instruction": "What to photograph"
     }
   ],
-  "safety_hazards": [],
+  "safety_hazards": ["List all safety issues"],
   "cleanliness_assessment": {
-    "score": 75,
-    "observations": ["Walls are clean", "Floor needs mopping", "No visible dust"]
+    "score": 0-100,
+    "observations": ["Observation 1", "Observation 2"]
   },
-  "overall_summary": "2-3 sentence room assessment"
+  "overall_summary": "Brief summary"
 }`;
 }
 
 function calculateQualityScore(analysis: any, checklist: any) {
   let score = 100;
   
-  // Missing critical furniture
-  const furniture = ['beds', 'study_tables', 'study_chairs', 'wardrobes'];
-  furniture.forEach(item => {
-    const expected = checklist.furniture[item]?.expected || 0;
+  const criticalItems = ['beds', 'study_tables', 'study_chairs', 'wardrobes', 'mattresses'];
+  criticalItems.forEach(item => {
+    const expected = checklist.bedroom_furniture[item]?.expected || 0;
     const found = analysis.items_found[item]?.count || 0;
     if (found < expected) {
       score -= (expected - found) * 15;
     }
   });
 
-  // Issue deductions
   analysis.discrepancies?.forEach((d: any) => {
     if (d.severity === 'critical') score -= 10;
     else if (d.severity === 'high') score -= 6;
@@ -280,12 +305,10 @@ function calculateQualityScore(analysis: any, checklist: any) {
     else if (i.severity === 'low') score -= 1;
   });
 
-  // Safety hazards
   analysis.safety_hazards?.forEach(() => {
     score -= 15;
   });
 
-  // Cleanliness penalty
   const cleanScore = analysis.cleanliness_assessment?.score || 70;
   if (cleanScore < 70) {
     score -= (100 - cleanScore) / 2;
