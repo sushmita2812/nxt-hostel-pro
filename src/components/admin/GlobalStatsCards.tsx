@@ -33,15 +33,17 @@ const StatsCard = ({
   return (
     <Card 
       className={cn(
-        "relative overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-lg hover:scale-105",
-        pulsing && "animate-pulse"
+        "relative overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-lg hover:scale-105"
       )}
       onClick={() => navigateTo && navigate(navigateTo)}
       style={{
         background: `linear-gradient(135deg, ${gradientFrom}, ${gradientTo})`
       }}
     >
-      <div className="p-6 text-white">
+      {pulsing && (
+        <div className="absolute inset-0 bg-white/20 animate-pulse" />
+      )}
+      <div className="p-6 text-white relative z-10">
         <div className="flex items-center justify-between mb-4">
           <div className="p-3 bg-white/20 rounded-lg backdrop-blur-sm">
             {icon}
