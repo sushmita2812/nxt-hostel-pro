@@ -22,10 +22,8 @@ export default function Login() {
       // Redirect based on role
       switch (userRole) {
         case 'super_admin':
-          navigate('/admin/dashboard', { replace: true });
-          break;
         case 'manager':
-          navigate('/manager/dashboard', { replace: true });
+          navigate('/admin/dashboard', { replace: true });
           break;
         case 'university_admin':
           navigate('/university/dashboard', { replace: true });
