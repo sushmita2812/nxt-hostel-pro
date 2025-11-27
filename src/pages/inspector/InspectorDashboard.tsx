@@ -103,6 +103,10 @@ export default function InspectorDashboard() {
         const highCount = issues?.filter(i => i.severity === 'high').length || 0;
         const mediumCount = issues?.filter(i => i.severity === 'medium').length || 0;
 
+        // Extract hostel type from ai_analysis or room_type
+        const aiAnalysis = insp.ai_analysis as any;
+        let hostelType = aiAnalysis?.video_analysis?.hostelType || aiAnalysis?.hostelType || 'N/A';
+
         return {
           ...insp,
           room_number: insp.rooms?.room_number,
@@ -110,6 +114,7 @@ export default function InspectorDashboard() {
           room_type: insp.rooms?.room_type,
           university_name: insp.rooms?.universities?.name,
           university_id: insp.rooms?.universities?.id,
+          hostel_type: hostelType,
           critical_issues_count: criticalCount,
           high_issues_count: highCount,
           medium_issues_count: mediumCount,
@@ -723,6 +728,7 @@ export default function InspectorDashboard() {
                     <tr>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">University</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Room</th>
+                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Hostel</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Date & Time</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Status</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Score</th>
@@ -739,6 +745,19 @@ export default function InspectorDashboard() {
                         <td className="px-6 py-4">
                           <div className="font-bold text-gray-900 text-lg">{inspection.room_number}</div>
                           <div className="text-xs text-gray-500">Floor {inspection.floor_number}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`px-3 py-1 text-xs font-bold rounded-full ${
+                            inspection.hostel_type === 'boys' 
+                              ? 'bg-blue-100 text-blue-800' 
+                              : inspection.hostel_type === 'girls'
+                              ? 'bg-pink-100 text-pink-800'
+                              : 'bg-gray-100 text-gray-800'
+                          }`}>
+                            {inspection.hostel_type === 'boys' ? '👔 Boys' : 
+                             inspection.hostel_type === 'girls' ? '👗 Girls' : 
+                             'N/A'}
+                          </span>
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-sm text-gray-900 font-medium">
@@ -841,9 +860,20 @@ export default function InspectorDashboard() {
                       {/* University & Room */}
                       <div>
                         <div className="font-bold text-gray-900 text-sm">{inspection.university_name}</div>
-                        <div className="flex items-center gap-3 mt-1">
+                        <div className="flex items-center gap-3 mt-1 flex-wrap">
                           <div className="font-bold text-gray-900">Room {inspection.room_number}</div>
                           <div className="text-xs text-gray-500">Floor {inspection.floor_number}</div>
+                          <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
+                            inspection.hostel_type === 'boys' 
+                              ? 'bg-blue-100 text-blue-800' 
+                              : inspection.hostel_type === 'girls'
+                              ? 'bg-pink-100 text-pink-800'
+                              : 'bg-gray-100 text-gray-800'
+                          }`}>
+                            {inspection.hostel_type === 'boys' ? '👔 Boys' : 
+                             inspection.hostel_type === 'girls' ? '👗 Girls' : 
+                             'N/A'}
+                          </span>
                         </div>
                       </div>
 
