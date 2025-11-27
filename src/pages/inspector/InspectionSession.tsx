@@ -265,7 +265,7 @@ export default function InspectionSession() {
       );
 
       // Save to inspection_media table with correct media types and paths
-      await supabase.from('inspection_media').insert([
+      const { error: mediaInsertError } = await supabase.from('inspection_media').insert([
         {
           inspection_id: inspectionId!,
           media_type: 'video',
@@ -290,6 +290,8 @@ export default function InspectionSession() {
         })
       ]);
 
+      if (mediaInsertError) throw mediaInsertError;
+
       // Save issues to database, including reasoning and linking all evidence paths
       const issuesToSave = confirmedIssues
         .filter(i => i.confirmed)
@@ -308,7 +310,8 @@ export default function InspectionSession() {
         }));
 
       if (issuesToSave.length > 0) {
-        await supabase.from('issues').insert(issuesToSave);
+        const { error: issuesError } = await supabase.from('issues').insert(issuesToSave);
+        if (issuesError) throw issuesError;
       }
 
       // Generate detailed AI report using Lovable AI (same as voice inspections)
@@ -360,21 +363,24 @@ export default function InspectionSession() {
       }
 
       const existingAnalysis = (inspection.ai_analysis as any) || {};
+      const existingVideoAnalysis = (existingAnalysis as any).video_analysis || {};
 
       const mergedAnalysis = {
         ...existingAnalysis,
         ...(reportData || {}),
         video_url: videoPath,
         video_analysis: {
+          ...existingVideoAnalysis,
           analysis: aiAnalysis.analysis,
           confirmed_issues: confirmedIssues,
           quality_score: aiAnalysis.qualityScore,
           hostelType: roomConfig.hostelType,
+          evidence_paths: photoPaths,
         },
       };
 
       // Update inspection with results
-      await supabase
+      const { error: inspectionUpdateError } = await supabase
         .from('inspections')
         .update({
           status: 'submitted',
@@ -384,8 +390,10 @@ export default function InspectionSession() {
         })
         .eq('id', inspectionId);
 
+      if (inspectionUpdateError) throw inspectionUpdateError;
+
       // Update room score
-      await supabase
+      const { error: roomUpdateError } = await supabase
         .from('rooms')
         .update({
           latest_score: reportData?.summary?.overallScore ?? aiAnalysis.qualityScore,
@@ -394,6 +402,8 @@ export default function InspectionSession() {
                          aiAnalysis.qualityScore >= 50 ? 'needs_urgent_fixes' : 'blocked'
         })
         .eq('id', inspection.room_id);
+
+      if (roomUpdateError) throw roomUpdateError;
 
       toast.dismiss();
       toast.success("Inspection completed!");
