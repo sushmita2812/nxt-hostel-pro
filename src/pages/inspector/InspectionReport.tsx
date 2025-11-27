@@ -445,16 +445,16 @@ export default function InspectionReport() {
                           Evidence ({issue.evidence_media_ids.length})
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                          {issue.evidence_media_ids.map((url: string, mediaIdx: number) => (
-                            <div key={mediaIdx} className="relative aspect-square rounded-lg overflow-hidden border">
-                              <img
-                                src={url}
-                                alt={`Evidence ${mediaIdx + 1}`}
-                                className="w-full h-full object-cover"
-                                loading="lazy"
-                              />
-                            </div>
-                          ))}
+                          {issue.evidence_media_ids.map((path: string, mediaIdx: number) => (
+                             <div key={mediaIdx} className="relative aspect-square rounded-lg overflow-hidden border">
+                               <img
+                                 src={getMediaUrl(path)}
+                                 alt={`Evidence ${mediaIdx + 1}`}
+                                 className="w-full h-full object-cover"
+                                 loading="lazy"
+                               />
+                             </div>
+                           ))}
                         </div>
                       </div>
                     )}

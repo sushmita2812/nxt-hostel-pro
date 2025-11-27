@@ -198,7 +198,14 @@ function buildComprehensivePrompt(config: any, checklist: any) {
 
   return `Analyze this ${sharing}-sharing ${hasAc ? 'AC' : 'Non-AC'} ${hostelType} hostel room video.
 
-CRITICAL: Check EVERY item in checklist. For ANY mismatch in count OR condition, create an issue.
+CRITICAL INSTRUCTIONS (follow ALL of these strictly):
+- Check EVERY item in the checklist below.
+- For EACH item, explicitly count how many distinct physical objects are clearly visible in the video.
+- If the camera never clearly shows an item or area, treat that item as NOT PRESENT (set count = 0) and create a discrepancy.
+- Never guess or assume an item exists off camera. Absence of clear visual evidence = missing.
+- Do NOT round counts up to the expected number from the checklist. Use the exact number of distinct objects you can see, even if it is lower.
+- When the same object appears in multiple frames, count it only once.
+- For EVERY key in the checklist, you MUST output a matching entry in "items_found". If you cannot see it, set count = 0 and condition = "missing".
 
 CHECKLIST:
 ${JSON.stringify(checklist, null, 2)}
@@ -227,23 +234,23 @@ SEVERITY:
 - MEDIUM: Stained mattress (usable), wobbly furniture (functional), cracked mirror, minor cracks, cleanliness 50-69%
 - LOW: Minor cosmetic damage, cleanliness 70-85%
 
-Create "discrepancies" for count mismatches, "condition_issues" for damage/hazards. Set requires_photo=true for ALL issues.
+Create "discrepancies" for count mismatches, "condition_issues" for damage/hazards. Set requires_photo=true for ALL issues and always explain WHY the severity (critical/high/medium/low) is appropriate.
 
 JSON format:
 {
   "items_found": {
-    "beds": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "study_tables": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "study_chairs": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "wardrobes": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "mattresses": {"count": X, "condition": "good/poor/broken", "issues": []},
-    ${hasAc ? '"ac_unit": {"count": X, "condition": "good/poor/broken", "working": true/false, "issues": []},' : '"ceiling_fan": {"count": X, "condition": "good/poor/broken", "wobbling": true/false, "issues": []},'}
+    "beds": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "study_tables": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "study_chairs": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "wardrobes": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "mattresses": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    ${hasAc ? '"ac_unit": {"count": X, "condition": "good/poor/broken/missing", "working": true/false, "issues": []},' : '"ceiling_fan": {"count": X, "condition": "good/poor/broken/missing", "wobbling": true/false, "issues": []},'}
     "power_sockets": {"count": X, "issues": []},
     "lights": {"count": X, "working": true/false},
-    "toilet": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "washbasin": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "shower": {"count": X, "condition": "good/poor/broken", "issues": []},
-    "mirror": {"count": X, "condition": "good/poor/broken", "issues": []},
+    "toilet": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "washbasin": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "shower": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
+    "mirror": {"count": X, "condition": "good/poor/broken/missing", "issues": []},
     "bathroom_door": {"count": X, "lock_working": true/false, "issues": []},
     "main_door": {"count": X, "lock_strong": true/false, "issues": []},
     "windows": {"count": X, "glass_intact": true/false, "issues": []}
@@ -256,7 +263,7 @@ JSON format:
       "found": X,
       "severity": "critical",
       "student_impact": "Description of impact",
-      "reasoning": "Why this is an issue",
+      "reasoning": "Why this is an issue and why this severity is correct",
       "confirmation_question": "Confirm with inspector"
     }
   ],
