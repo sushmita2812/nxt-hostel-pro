@@ -15,7 +15,6 @@ import UniversityDetail from "./pages/admin/UniversityDetail";
 import AllUniversities from "./pages/admin/AllUniversities";
 import InspectedRooms from "./pages/admin/InspectedRooms";
 import ReadyRooms from "./pages/admin/ReadyRooms";
-import ManagerDashboard from "./pages/manager/ManagerDashboard";
 import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
 import ChangePassword from "./pages/ChangePassword";

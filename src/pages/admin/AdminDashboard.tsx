@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye } from "lucide-react";
+import { Eye, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -389,6 +389,18 @@ export default function AdminDashboard() {
   return (
     <DashboardLayout title="Super Admin Dashboard">
       <div className="space-y-8">
+        {/* Header Actions */}
+        <div className="flex justify-between items-center">
+          <h1 className="text-3xl font-bold">Dashboard Overview</h1>
+          <Button
+            onClick={() => navigate('/admin/users')}
+            className="gap-2"
+          >
+            <UserPlus className="h-4 w-4" />
+            Manage Users
+          </Button>
+        </div>
+        
         <GlobalStatsCards {...statsData} />
         
         {/* University Performance Overview */}
