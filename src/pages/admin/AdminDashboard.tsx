@@ -131,8 +131,9 @@ export default function AdminDashboard() {
       
       const profileMap = new Map(profilesData?.map(p => [p.id, p.full_name]) || []);
       
-      // Calculate stats using nxtwave_assigned_rooms
-      const totalNxtwaveRooms = uniData?.reduce((sum, u) => sum + (u.nxtwave_assigned_rooms || 0), 0) || 0;
+      // Calculate stats using separate boys and girls hostel rooms
+      const totalNxtwaveRooms = uniData?.reduce((sum, u) => 
+        sum + (u.nxtwave_boys_hostel_rooms || 0) + (u.nxtwave_girls_hostel_rooms || 0), 0) || 0;
       const completedInspections = inspectionsData?.filter(i => i.status === 'submitted' || i.status === 'approved') || [];
       const criticalIssuesCount = issuesData?.filter(issue => issue.severity === 'critical').length || 0;
       const readyRooms = completedInspections.filter(i => (i.overall_score || 0) >= 90);
@@ -182,14 +183,14 @@ export default function AdminDashboard() {
       
       setInspections(tableData);
       
-      // Calculate university performance using nxtwave_assigned_rooms
+      // Calculate university performance using separate boys and girls hostel rooms
       const perfData: UniversityPerformance[] = uniData?.map(uni => {
       const uniInspections = completedInspections.filter(i => i.rooms.universities.id === uni.id);
       
       // Calculate average score across all NxtWave-assigned rooms
       // Uninspected rooms are treated as having 0 score so the university
       // average reflects overall completion, not just inspected rooms.
-      const nxtwaveRooms = uni.nxtwave_assigned_rooms || 0;
+      const nxtwaveRooms = (uni.nxtwave_boys_hostel_rooms || 0) + (uni.nxtwave_girls_hostel_rooms || 0);
       const totalPossibleScore = nxtwaveRooms * 100;
       const totalAchievedScore = uniInspections.reduce(
         (sum, i) => sum + (i.overall_score || 0),

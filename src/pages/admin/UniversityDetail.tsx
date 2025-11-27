@@ -16,7 +16,8 @@ interface UniversityData {
   name: string;
   location: string;
   total_rooms: number;
-  nxtwave_assigned_rooms: number;
+  nxtwave_boys_hostel_rooms: number;
+  nxtwave_girls_hostel_rooms: number;
   opening_date: string | null;
   contact_person: string | null;
   contact_email: string | null;
@@ -128,7 +129,7 @@ export default function UniversityDetail() {
       setInspections(processedInspections);
       setIssues(issuesData || []);
 
-      // Calculate stats using nxtwave_assigned_rooms
+      // Calculate stats using separate boys and girls hostel rooms
       const completedInspections = processedInspections.filter(
         i => i.status === 'submitted' || i.status === 'approved'
       );
@@ -137,7 +138,7 @@ export default function UniversityDetail() {
         ? Math.round(completedInspections.reduce((sum, i) => sum + i.score, 0) / completedInspections.length)
         : 0;
 
-      const nxtwaveRooms = uniData.nxtwave_assigned_rooms || 0;
+      const nxtwaveRooms = (uniData.nxtwave_boys_hostel_rooms || 0) + (uniData.nxtwave_girls_hostel_rooms || 0);
 
       setStats({
         totalInspected: completedInspections.length,
@@ -232,7 +233,22 @@ export default function UniversityDetail() {
 
               <div className="text-right">
                 <p className="text-blue-100 text-sm">NxtWave Assigned Rooms</p>
-                <p className="text-6xl font-bold">{university.nxtwave_assigned_rooms}</p>
+                <div className="flex items-center gap-4 justify-end">
+                  <div className="text-center">
+                    <p className="text-sm text-blue-200">👨 Boys</p>
+                    <p className="text-4xl font-bold">{university.nxtwave_boys_hostel_rooms}</p>
+                  </div>
+                  <div className="text-5xl">+</div>
+                  <div className="text-center">
+                    <p className="text-sm text-blue-200">👩 Girls</p>
+                    <p className="text-4xl font-bold">{university.nxtwave_girls_hostel_rooms}</p>
+                  </div>
+                  <div className="text-5xl">=</div>
+                  <div className="text-center">
+                    <p className="text-sm text-blue-200">Total</p>
+                    <p className="text-6xl font-bold">{university.nxtwave_boys_hostel_rooms + university.nxtwave_girls_hostel_rooms}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </CardContent>

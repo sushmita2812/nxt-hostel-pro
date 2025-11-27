@@ -48,7 +48,8 @@ export default function UniversityDashboard() {
   const [topIssues, setTopIssues] = useState<RoomIssue[]>([]);
   const [recentInspections, setRecentInspections] = useState<any[]>([]);
   const [editTotalRoomsOpen, setEditTotalRoomsOpen] = useState(false);
-  const [newTotalRooms, setNewTotalRooms] = useState(0);
+  const [newBoysRooms, setNewBoysRooms] = useState(0);
+  const [newGirlsRooms, setNewGirlsRooms] = useState(0);
   const [savingTotalRooms, setSavingTotalRooms] = useState(false);
 
   useEffect(() => {
@@ -167,7 +168,7 @@ export default function UniversityDashboard() {
       const criticalRooms = inspectedRooms.filter(([_, score]) => score < 70).length;
 
       const totalRoomsCount = uniData?.total_rooms || 0;
-      const nxtwaveRoomsCount = uniData?.nxtwave_assigned_rooms || 0;
+      const nxtwaveRoomsCount = (uniData?.nxtwave_boys_hostel_rooms || 0) + (uniData?.nxtwave_girls_hostel_rooms || 0);
       
       // Calculate based on NxtWave assigned rooms, not total rooms
       // Overall readiness = % of NxtWave rooms that are ready (90%+)
@@ -248,14 +249,21 @@ export default function UniversityDashboard() {
     try {
       const { error } = await supabase
         .from('universities')
-        .update({ nxtwave_assigned_rooms: newTotalRooms })
+        .update({ 
+          nxtwave_boys_hostel_rooms: newBoysRooms,
+          nxtwave_girls_hostel_rooms: newGirlsRooms
+        })
         .eq('id', university.id);
 
       if (error) throw error;
 
-      setUniversity((prev: any) => ({ ...prev, nxtwave_assigned_rooms: newTotalRooms }));
-      setStats(prev => ({ ...prev, nxtwaveRooms: newTotalRooms }));
-      toast.success(`NxtWave assigned rooms updated to ${newTotalRooms}`);
+      setUniversity((prev: any) => ({ 
+        ...prev, 
+        nxtwave_boys_hostel_rooms: newBoysRooms,
+        nxtwave_girls_hostel_rooms: newGirlsRooms 
+      }));
+      setStats(prev => ({ ...prev, nxtwaveRooms: newBoysRooms + newGirlsRooms }));
+      toast.success(`NxtWave assigned rooms updated`);
       setEditTotalRoomsOpen(false);
     } catch (error: any) {
       toast.error('Failed to update NxtWave rooms');
@@ -266,7 +274,8 @@ export default function UniversityDashboard() {
   };
 
   const openEditTotalRooms = () => {
-    setNewTotalRooms(stats.nxtwaveRooms);
+    setNewBoysRooms(university?.nxtwave_boys_hostel_rooms || 0);
+    setNewGirlsRooms(university?.nxtwave_girls_hostel_rooms || 0);
     setEditTotalRoomsOpen(true);
   };
 
@@ -601,15 +610,16 @@ export default function UniversityDashboard() {
                 <p className="text-xs text-blue-600 mt-1">Total Rooms: {stats.totalRooms}</p>
               </div>
 
-              <div className="bg-gray-50 rounded-xl p-6">
-                <Label className="text-lg font-bold mb-4 block text-center">NxtWave Assigned Rooms</Label>
+              {/* Boys Hostel Rooms */}
+              <div className="bg-blue-50 rounded-xl p-6">
+                <Label className="text-lg font-bold mb-4 block text-center">👨 Boys Hostel Rooms</Label>
                 <div className="flex items-center justify-center gap-4">
                   <Button
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewTotalRooms(prev => Math.max(0, prev - 10))}
-                    disabled={newTotalRooms < 10}
+                    onClick={() => setNewBoysRooms(prev => Math.max(0, prev - 10))}
+                    disabled={newBoysRooms < 10}
                     className="h-14 w-14 text-xl"
                   >
                     -10
@@ -618,8 +628,8 @@ export default function UniversityDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewTotalRooms(prev => Math.max(0, prev - 1))}
-                    disabled={newTotalRooms < 1}
+                    onClick={() => setNewBoysRooms(prev => Math.max(0, prev - 1))}
+                    disabled={newBoysRooms < 1}
                     className="h-14 w-14"
                   >
                     <Minus className="w-6 h-6" />
@@ -629,8 +639,8 @@ export default function UniversityDashboard() {
                     type="number"
                     min={0}
                     max={stats.totalRooms}
-                    value={newTotalRooms}
-                    onChange={(e) => setNewTotalRooms(Math.max(0, Math.min(stats.totalRooms, parseInt(e.target.value) || 0)))}
+                    value={newBoysRooms}
+                    onChange={(e) => setNewBoysRooms(Math.max(0, Math.min(stats.totalRooms, parseInt(e.target.value) || 0)))}
                     className="text-center text-4xl font-bold w-32 h-20 border-2 border-blue-300 focus:border-blue-500"
                   />
                   
@@ -638,7 +648,7 @@ export default function UniversityDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewTotalRooms(prev => Math.min(stats.totalRooms, prev + 1))}
+                    onClick={() => setNewBoysRooms(prev => Math.min(stats.totalRooms, prev + 1))}
                     className="h-14 w-14"
                   >
                     <Plus className="w-6 h-6" />
@@ -647,28 +657,91 @@ export default function UniversityDashboard() {
                     type="button"
                     variant="outline"
                     size="lg"
-                    onClick={() => setNewTotalRooms(prev => Math.min(stats.totalRooms, prev + 10))}
+                    onClick={() => setNewBoysRooms(prev => Math.min(stats.totalRooms, prev + 10))}
                     className="h-14 w-14 text-xl"
                   >
                     +10
                   </Button>
                 </div>
-                <p className="text-center text-sm text-gray-500 mt-3">
-                  Number of rooms assigned for NxtWave students (max: {stats.totalRooms})
-                </p>
+              </div>
+
+              {/* Girls Hostel Rooms */}
+              <div className="bg-pink-50 rounded-xl p-6">
+                <Label className="text-lg font-bold mb-4 block text-center">👩 Girls Hostel Rooms</Label>
+                <div className="flex items-center justify-center gap-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewGirlsRooms(prev => Math.max(0, prev - 10))}
+                    disabled={newGirlsRooms < 10}
+                    className="h-14 w-14 text-xl"
+                  >
+                    -10
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewGirlsRooms(prev => Math.max(0, prev - 1))}
+                    disabled={newGirlsRooms < 1}
+                    className="h-14 w-14"
+                  >
+                    <Minus className="w-6 h-6" />
+                  </Button>
+                  
+                  <Input
+                    type="number"
+                    min={0}
+                    max={stats.totalRooms}
+                    value={newGirlsRooms}
+                    onChange={(e) => setNewGirlsRooms(Math.max(0, Math.min(stats.totalRooms, parseInt(e.target.value) || 0)))}
+                    className="text-center text-4xl font-bold w-32 h-20 border-2 border-pink-300 focus:border-pink-500"
+                  />
+                  
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewGirlsRooms(prev => Math.min(stats.totalRooms, prev + 1))}
+                    className="h-14 w-14"
+                  >
+                    <Plus className="w-6 h-6" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setNewGirlsRooms(prev => Math.min(stats.totalRooms, prev + 10))}
+                    className="h-14 w-14 text-xl"
+                  >
+                    +10
+                  </Button>
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-r from-blue-50 to-pink-50 rounded-xl p-4">
+                <div className="text-center">
+                  <p className="text-sm text-gray-600 mb-1">Total NxtWave Assigned Rooms</p>
+                  <p className="text-5xl font-bold text-indigo-700">{newBoysRooms + newGirlsRooms}</p>
+                  <p className="text-xs text-gray-500 mt-1">Max: {stats.totalRooms}</p>
+                </div>
               </div>
 
               {/* Quick selection buttons */}
               <div>
-                <Label className="text-sm font-medium mb-2 block">Quick Select</Label>
+                <Label className="text-sm font-medium mb-2 block">Quick Select (split equally)</Label>
                 <div className="flex flex-wrap gap-2">
                   {[50, 100, 150, 200, 250, 300].filter(num => num <= stats.totalRooms).map(num => (
                     <Button
                       key={num}
                       type="button"
-                      variant={newTotalRooms === num ? 'default' : 'outline'}
+                      variant="outline"
                       size="sm"
-                      onClick={() => setNewTotalRooms(num)}
+                      onClick={() => {
+                        setNewBoysRooms(Math.floor(num / 2));
+                        setNewGirlsRooms(Math.ceil(num / 2));
+                      }}
                     >
                       {num}
                     </Button>
