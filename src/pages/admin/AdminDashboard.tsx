@@ -130,7 +130,8 @@ export default function AdminDashboard() {
       
       const profileMap = new Map(profilesData?.map(p => [p.id, p.full_name]) || []);
       
-      // Calculate stats
+      // Calculate stats using nxtwave_assigned_rooms
+      const totalNxtwaveRooms = uniData?.reduce((sum, u) => sum + (u.nxtwave_assigned_rooms || 0), 0) || 0;
       const completedInspections = inspectionsData?.filter(i => i.status === 'submitted' || i.status === 'approved') || [];
       const criticalRooms = completedInspections.filter(i => (i.overall_score || 0) < 70);
       const readyRooms = completedInspections.filter(i => (i.overall_score || 0) >= 90);
@@ -147,7 +148,7 @@ export default function AdminDashboard() {
         totalInspections: completedInspections.length,
         criticalIssues: criticalRooms.length,
         readyRooms: readyRooms.length,
-        totalRooms: inspectionsData?.length || 0,
+        totalRooms: totalNxtwaveRooms,
         newUniversitiesThisMonth: newThisMonth
       });
       
@@ -180,7 +181,7 @@ export default function AdminDashboard() {
       
       setInspections(tableData);
       
-      // Calculate university performance
+      // Calculate university performance using nxtwave_assigned_rooms
       const perfData: UniversityPerformance[] = uniData?.map(uni => {
         const uniInspections = completedInspections.filter(i => i.rooms.universities.id === uni.id);
         const avgScore = uniInspections.length > 0
@@ -191,15 +192,16 @@ export default function AdminDashboard() {
           ? Math.ceil((new Date(uni.opening_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
           : 0;
         
-        const totalRooms = Number(uni.total_rooms) || 0;
+        // Use nxtwave_assigned_rooms for calculations
+        const nxtwaveRooms = uni.nxtwave_assigned_rooms || 0;
         
         return {
           id: uni.id,
           name: uni.name,
           location: uni.location,
-          totalRooms,
+          totalRooms: nxtwaveRooms,
           inspectedCount: uniInspections.length,
-          inspectedPercentage: totalRooms > 0 ? Math.round((uniInspections.length / totalRooms) * 100) : 0,
+          inspectedPercentage: nxtwaveRooms > 0 ? Math.round((uniInspections.length / nxtwaveRooms) * 100) : 0,
           avgScore,
           criticalCount: uniInspections.filter(i => (i.overall_score || 0) < 70).length,
           readyCount: uniInspections.filter(i => (i.overall_score || 0) >= 90).length,
@@ -407,7 +409,11 @@ export default function AdminDashboard() {
                     <TableRow 
                       key={uni.id}
                       className="hover:bg-muted/50 cursor-pointer"
-                      onClick={() => navigate(`/university/dashboard`)}
+                      onClick={(e) => {
+                        // Don't navigate if clicking the action button
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        navigate(`/admin/university/${uni.id}`);
+                      }}
                     >
                       <TableCell>
                         <div>
@@ -453,7 +459,14 @@ export default function AdminDashboard() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button size="sm" variant="ghost">
+                        <Button 
+                          size="sm" 
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/admin/university/${uni.id}`);
+                          }}
+                        >
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
