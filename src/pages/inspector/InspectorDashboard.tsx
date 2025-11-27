@@ -904,7 +904,7 @@ export default function InspectorDashboard() {
 
       {/* Edit Room Assignment Modal */}
       <Dialog open={!!editingUniversity} onOpenChange={(open) => !open && setEditingUniversity(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl">Modify Room Assignment</DialogTitle>
           </DialogHeader>
