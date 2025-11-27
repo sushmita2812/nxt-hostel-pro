@@ -1,305 +1,511 @@
-import { useState, useEffect } from 'react';
-import { DashboardLayout } from '@/components/layouts/DashboardLayout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Building2, CheckCircle2, AlertCircle, XCircle, UserPlus, Loader2, Eye } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
-import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
+import { useEffect, useState } from "react";
+import { DashboardLayout } from "@/components/layouts/DashboardLayout";
+import { GlobalStatsCards } from "@/components/admin/GlobalStatsCards";
+import { AdvancedFilters, FilterOptions } from "@/components/admin/AdvancedFilters";
+import { InspectionsTable, InspectionData } from "@/components/admin/InspectionsTable";
+import { AnalyticsCharts } from "@/components/admin/AnalyticsCharts";
+import { ReportGenerator } from "@/components/admin/ReportGenerator";
+import { supabase } from "@/integrations/supabase/client";
+import { useCriticalIssueNotifications } from "@/hooks/useCriticalIssueNotifications";
+import { ReportData } from "@/utils/reportGenerator";
+import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Eye } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Skeleton } from "@/components/ui/skeleton";
 
-interface UniversityStats {
+interface UniversityPerformance {
   id: string;
   name: string;
   location: string;
   totalRooms: number;
-  inspectedRooms: number;
+  inspectedCount: number;
+  inspectedPercentage: number;
   avgScore: number;
-  status: 'ready' | 'at_risk' | 'critical';
-  criticalIssues: number;
+  criticalCount: number;
+  readyCount: number;
+  openingDate: string | null;
+  daysUntilOpening: number;
 }
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [universities, setUniversities] = useState<UniversityStats[]>([]);
+  useCriticalIssueNotifications({});
   
-  // Enable real-time critical issue notifications for super admins (all universities)
-  useCriticalIssueNotifications();
-  const [stats, setStats] = useState({
-    total: 0,
-    ready: 0,
-    atRisk: 0,
-    critical: 0
+  const [loading, setLoading] = useState(true);
+  const [statsData, setStatsData] = useState({
+    totalUniversities: 0,
+    totalInspections: 0,
+    criticalIssues: 0,
+    readyRooms: 0,
+    totalRooms: 0,
+    newUniversitiesThisMonth: 0
   });
-
+  
+  const [filters, setFilters] = useState<FilterOptions>({
+    universityIds: [],
+    status: [],
+    dateFrom: "",
+    dateTo: "",
+    inspectorId: "",
+    minScore: 0,
+    maxScore: 100,
+    issueSeverity: []
+  });
+  
+  const [universities, setUniversities] = useState<Array<{ id: string; name: string }>>([]);
+  const [universityPerformance, setUniversityPerformance] = useState<UniversityPerformance[]>([]);
+  const [inspectors, setInspectors] = useState<Array<{ id: string; name: string; inspectionCount: number }>>([]);
+  const [inspections, setInspections] = useState<InspectionData[]>([]);
+  const [filteredInspections, setFilteredInspections] = useState<InspectionData[]>([]);
+  
+  // Analytics data
+  const [progressData, setProgressData] = useState<any[]>([]);
+  const [scoreDistribution, setScoreDistribution] = useState<any[]>([]);
+  const [issuesByCategory, setIssuesByCategory] = useState<any[]>([]);
+  const [universityComparison, setUniversityComparison] = useState<any[]>([]);
+  
   useEffect(() => {
-    fetchDashboardData();
+    fetchAllData();
     
-    // Set up real-time subscription
+    // Real-time subscriptions
     const channel = supabase
       .channel('admin-dashboard')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inspections' }, () => {
-        fetchDashboardData();
+        fetchAllData();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, () => {
-        fetchDashboardData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
-        fetchDashboardData();
+        fetchAllData();
       })
       .subscribe();
-
+    
     return () => {
       supabase.removeChannel(channel);
     };
   }, []);
-
-  const fetchDashboardData = async () => {
+  
+  useEffect(() => {
+    applyFilters();
+  }, [filters, inspections]);
+  
+  const fetchAllData = async () => {
     try {
-      // Fetch all universities
-      const { data: universitiesData, error: uniError } = await supabase
+      setLoading(true);
+      
+      // Fetch universities
+      const { data: uniData } = await supabase
         .from('universities')
         .select('*')
         .order('name');
-
-      if (uniError) throw uniError;
-
-      // Fetch all rooms with their inspections
-      const { data: roomsData, error: roomsError } = await supabase
-        .from('rooms')
+      
+      setUniversities(uniData?.map(u => ({ id: u.id, name: u.name })) || []);
+      
+      // Fetch all inspections with related data
+      const { data: inspectionsData } = await supabase
+        .from('inspections')
         .select(`
-          id,
-          university_id,
-          latest_score,
-          current_status
-        `);
-
-      if (roomsError) throw roomsError;
-
-      // Fetch critical issues count per university
-      const { data: issuesData, error: issuesError } = await supabase
-        .from('issues')
-        .select(`
-          id,
-          room_id,
-          severity,
-          status,
-          rooms!inner(university_id)
+          *,
+          rooms!inner(
+            id,
+            room_number,
+            room_type,
+            capacity,
+            has_ac,
+            universities!inner(id, name, location)
+          )
         `)
-        .eq('severity', 'critical')
-        .eq('status', 'open');
-
-      if (issuesError) throw issuesError;
-
-      // Process university stats
-      const uniStats: UniversityStats[] = (universitiesData || []).map(uni => {
-        const uniRooms = (roomsData || []).filter(r => r.university_id === uni.id);
-        const inspectedRooms = uniRooms.filter(r => r.latest_score !== null);
-        const totalScore = inspectedRooms.reduce((sum, r) => sum + (r.latest_score || 0), 0);
-        const avgScore = inspectedRooms.length > 0 ? Math.round(totalScore / inspectedRooms.length) : 0;
+        .order('created_at', { ascending: false });
+      
+      // Fetch issues
+      const { data: issuesData } = await supabase
+        .from('issues')
+        .select('*');
+      
+      // Fetch inspector profiles
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, full_name');
+      
+      const profileMap = new Map(profilesData?.map(p => [p.id, p.full_name]) || []);
+      
+      // Calculate stats
+      const completedInspections = inspectionsData?.filter(i => i.status === 'submitted' || i.status === 'approved') || [];
+      const criticalRooms = completedInspections.filter(i => (i.overall_score || 0) < 70);
+      const readyRooms = completedInspections.filter(i => (i.overall_score || 0) >= 90);
+      
+      // Calculate new universities this month
+      const now = new Date();
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const newThisMonth = uniData?.filter(u => 
+        new Date(u.created_at) >= firstDayOfMonth
+      ).length || 0;
+      
+      setStatsData({
+        totalUniversities: uniData?.length || 0,
+        totalInspections: completedInspections.length,
+        criticalIssues: criticalRooms.length,
+        readyRooms: readyRooms.length,
+        totalRooms: inspectionsData?.length || 0,
+        newUniversitiesThisMonth: newThisMonth
+      });
+      
+      // Transform inspections for table
+      const tableData: InspectionData[] = inspectionsData?.map(i => {
+        const issues = issuesData?.filter(issue => issue.inspection_id === i.id) || [];
+        return {
+          id: i.id,
+          roomNumber: i.rooms.room_number,
+          university: i.rooms.universities.name,
+          location: i.rooms.universities.location,
+          inspectionDate: i.inspection_date,
+          inspector: {
+            id: i.inspector_id,
+            name: profileMap.get(i.inspector_id) || 'Unknown'
+          },
+          roomType: i.rooms.room_type,
+          hasAC: i.rooms.has_ac,
+          capacity: i.rooms.capacity,
+          score: i.overall_score || 0,
+          status: i.status,
+          criticalCount: issues.filter(issue => issue.severity === 'critical').length,
+          highCount: issues.filter(issue => issue.severity === 'high').length,
+          mediumCount: issues.filter(issue => issue.severity === 'medium').length,
+          lowCount: issues.filter(issue => issue.severity === 'low').length,
+          photoCount: 0,
+          videoCount: 0
+        };
+      }) || [];
+      
+      setInspections(tableData);
+      
+      // Calculate university performance
+      const perfData: UniversityPerformance[] = uniData?.map(uni => {
+        const uniInspections = completedInspections.filter(i => i.rooms.universities.id === uni.id);
+        const avgScore = uniInspections.length > 0
+          ? Math.round(uniInspections.reduce((sum, i) => sum + (i.overall_score || 0), 0) / uniInspections.length)
+          : 0;
         
-        const criticalIssues = (issuesData || []).filter(
-          i => (i.rooms as any)?.university_id === uni.id
-        ).length;
-
-        let status: 'ready' | 'at_risk' | 'critical' = 'critical';
-        if (avgScore >= 90) status = 'ready';
-        else if (avgScore >= 70) status = 'at_risk';
-
+        const daysUntil = uni.opening_date 
+          ? Math.ceil((new Date(uni.opening_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+          : 0;
+        
+        const totalRooms = Number(uni.total_rooms) || 0;
+        
         return {
           id: uni.id,
           name: uni.name,
           location: uni.location,
-          totalRooms: uni.total_rooms || uniRooms.length,
-          inspectedRooms: inspectedRooms.length,
+          totalRooms,
+          inspectedCount: uniInspections.length,
+          inspectedPercentage: totalRooms > 0 ? Math.round((uniInspections.length / totalRooms) * 100) : 0,
           avgScore,
-          status,
-          criticalIssues
+          criticalCount: uniInspections.filter(i => (i.overall_score || 0) < 70).length,
+          readyCount: uniInspections.filter(i => (i.overall_score || 0) >= 90).length,
+          openingDate: uni.opening_date,
+          daysUntilOpening: daysUntil
         };
+      }) || [];
+      
+      setUniversityPerformance(perfData);
+      
+      // Calculate analytics data
+      calculateAnalytics(completedInspections, issuesData || [], perfData);
+      
+      // Get inspector counts
+      const inspectorCounts = new Map<string, number>();
+      inspectionsData?.forEach(i => {
+        inspectorCounts.set(i.inspector_id, (inspectorCounts.get(i.inspector_id) || 0) + 1);
       });
-
-      setUniversities(uniStats);
-      setStats({
-        total: uniStats.length,
-        ready: uniStats.filter(u => u.status === 'ready').length,
-        atRisk: uniStats.filter(u => u.status === 'at_risk').length,
-        critical: uniStats.filter(u => u.status === 'critical').length
-      });
+      
+      const inspectorsList = Array.from(inspectorCounts.entries()).map(([id, count]) => ({
+        id,
+        name: profileMap.get(id) || 'Unknown',
+        inspectionCount: count
+      }));
+      
+      setInspectors(inspectorsList);
+      
     } catch (error) {
-      console.error('Error fetching dashboard data:', error);
+      console.error('Error fetching data:', error);
     } finally {
       setLoading(false);
     }
   };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'ready':
-        return <Badge className="bg-success text-success-foreground">Ready</Badge>;
-      case 'at_risk':
-        return <Badge className="bg-warning text-warning-foreground">At Risk</Badge>;
-      case 'critical':
-        return <Badge className="bg-destructive text-destructive-foreground">Critical</Badge>;
-      default:
-        return <Badge variant="secondary">Unknown</Badge>;
+  
+  const calculateAnalytics = (inspections: any[], issues: any[], universities: UniversityPerformance[]) => {
+    // Progress over last 30 days
+    const last30Days = Array.from({ length: 30 }, (_, i) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (29 - i));
+      return date.toISOString().split('T')[0];
+    });
+    
+    const progress = last30Days.map(date => {
+      const dayInspections = inspections.filter(i => 
+        i.inspection_date.startsWith(date)
+      );
+      return {
+        date: new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        total: dayInspections.length,
+        ready: dayInspections.filter(i => (i.overall_score || 0) >= 90).length,
+        critical: dayInspections.filter(i => (i.overall_score || 0) < 70).length
+      };
+    });
+    setProgressData(progress);
+    
+    // Score distribution
+    const distribution = [
+      { range: '0-49%', count: inspections.filter(i => (i.overall_score || 0) < 50).length },
+      { range: '50-69%', count: inspections.filter(i => (i.overall_score || 0) >= 50 && (i.overall_score || 0) < 70).length },
+      { range: '70-89%', count: inspections.filter(i => (i.overall_score || 0) >= 70 && (i.overall_score || 0) < 90).length },
+      { range: '90-100%', count: inspections.filter(i => (i.overall_score || 0) >= 90).length }
+    ];
+    setScoreDistribution(distribution);
+    
+    // Issues by category
+    const categoryCount = issues.reduce((acc, issue) => {
+      acc[issue.category] = (acc[issue.category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    
+    const totalIssues = issues.length;
+    const categoriesData = Object.entries(categoryCount).map(([category, count]) => ({
+      category,
+      count: Number(count),
+      percentage: totalIssues > 0 ? Math.round((Number(count) / totalIssues) * 100) : 0
+    }));
+    setIssuesByCategory(categoriesData);
+    
+    // University comparison
+    const comparison = universities
+      .filter(u => u.inspectedCount > 0)
+      .map(u => ({
+        name: u.name.length > 20 ? u.name.substring(0, 17) + '...' : u.name,
+        avgScore: u.avgScore
+      }))
+      .sort((a, b) => b.avgScore - a.avgScore)
+      .slice(0, 10);
+    setUniversityComparison(comparison);
+  };
+  
+  const applyFilters = () => {
+    let filtered = [...inspections];
+    
+    if (filters.universityIds.length > 0) {
+      const uniNames = universities
+        .filter(u => filters.universityIds.includes(u.id))
+        .map(u => u.name);
+      filtered = filtered.filter(i => uniNames.includes(i.university));
     }
+    
+    if (filters.status.length > 0) {
+      filtered = filtered.filter(i => filters.status.includes(i.status));
+    }
+    
+    if (filters.dateFrom) {
+      filtered = filtered.filter(i => i.inspectionDate >= filters.dateFrom);
+    }
+    
+    if (filters.dateTo) {
+      filtered = filtered.filter(i => i.inspectionDate <= filters.dateTo);
+    }
+    
+    if (filters.inspectorId && filters.inspectorId !== 'all') {
+      filtered = filtered.filter(i => i.inspector.id === filters.inspectorId);
+    }
+    
+    if (filters.minScore > 0 || filters.maxScore < 100) {
+      filtered = filtered.filter(i => i.score >= filters.minScore && i.score <= filters.maxScore);
+    }
+    
+    setFilteredInspections(filtered);
   };
-
+  
+  const handleGenerateReport = async (
+    type: string,
+    universityId: string | null,
+    inspectorId: string | null,
+    dateFrom: string,
+    dateTo: string
+  ): Promise<ReportData> => {
+    const university = universities.find(u => u.id === universityId);
+    const uniPerf = universityPerformance.find(u => u.id === universityId);
+    
+    let reportInspections = inspections;
+    if (universityId) {
+      reportInspections = reportInspections.filter(i => 
+        universities.find(u => u.id === universityId)?.name === i.university
+      );
+    }
+    
+    return {
+      universityName: university?.name || "All Universities",
+      location: uniPerf?.location || "All Locations",
+      totalRooms: uniPerf?.totalRooms || statsData.totalRooms,
+      inspected: uniPerf?.inspectedCount || statsData.totalInspections,
+      inspectedPercentage: uniPerf?.inspectedPercentage || 100,
+      avgScore: uniPerf?.avgScore || 85,
+      readyRooms: uniPerf?.readyCount || statsData.readyRooms,
+      criticalIssues: uniPerf?.criticalCount || statsData.criticalIssues,
+      inspections: reportInspections.map(i => ({
+        roomNumber: i.roomNumber,
+        score: i.score,
+        status: i.status,
+        criticalCount: i.criticalCount,
+        highCount: i.highCount,
+        mediumCount: i.mediumCount,
+        date: i.inspectionDate,
+        inspector: i.inspector.name
+      }))
+    };
+  };
+  
+  const getStatusBadge = (avgScore: number) => {
+    if (avgScore >= 90) return <Badge className="bg-green-500">Excellent</Badge>;
+    if (avgScore >= 70) return <Badge className="bg-yellow-500">Good</Badge>;
+    if (avgScore >= 50) return <Badge className="bg-orange-500">Needs Improvement</Badge>;
+    return <Badge className="bg-red-500">Critical</Badge>;
+  };
+  
   const getScoreColor = (score: number) => {
-    if (score >= 90) return 'text-success';
-    if (score >= 70) return 'text-warning';
-    return 'text-destructive';
+    if (score >= 90) return "text-green-600 font-bold";
+    if (score >= 70) return "text-yellow-600 font-bold";
+    return "text-red-600 font-bold";
   };
-
-  if (loading) {
-    return (
-      <DashboardLayout title="Super Admin">
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      </DashboardLayout>
-    );
-  }
-
+  
   return (
-    <DashboardLayout title="Super Admin">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight">Network Overview</h2>
-            <p className="text-muted-foreground">
-              Complete visibility across all {stats.total} university partnerships
-            </p>
-          </div>
-          <Button onClick={() => navigate('/admin/users')} className="gap-2">
-            <UserPlus className="h-4 w-4" />
-            Manage Users
-          </Button>
-        </div>
-
-        {/* Key Metrics */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Universities</CardTitle>
-              <Building2 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.total}</div>
-              <p className="text-xs text-muted-foreground">
-                Across India
-              </p>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Ready</CardTitle>
-              <CheckCircle2 className="h-4 w-4 text-success" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-success">{stats.ready}</div>
-              <p className="text-xs text-muted-foreground">
-                90%+ readiness score
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">At Risk</CardTitle>
-              <AlertCircle className="h-4 w-4 text-warning" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-warning">{stats.atRisk}</div>
-              <p className="text-xs text-muted-foreground">
-                70-89% readiness
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Critical</CardTitle>
-              <XCircle className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{stats.critical}</div>
-              <p className="text-xs text-muted-foreground">
-                Below 70% readiness
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Universities Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle>University Readiness</CardTitle>
-            <CardDescription>
-              Real-time status of all partnerships
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border">
-              <table className="w-full">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-sm font-medium">University</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium">Location</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium">Status</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium">Score</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium">Rooms</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium">Critical Issues</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {universities.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                        No universities found. Add universities to get started.
-                      </td>
-                    </tr>
-                  ) : (
-                    universities.map(uni => (
-                      <tr key={uni.id} className="hover:bg-muted/50">
-                        <td className="px-4 py-3 font-medium">{uni.name}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{uni.location}</td>
-                        <td className="px-4 py-3">{getStatusBadge(uni.status)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`font-bold ${getScoreColor(uni.avgScore)}`}>
-                            {uni.avgScore > 0 ? `${uni.avgScore}%` : 'N/A'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {uni.inspectedRooms}/{uni.totalRooms}
-                        </td>
-                        <td className="px-4 py-3">
-                          {uni.criticalIssues > 0 ? (
-                            <Badge variant="destructive">{uni.criticalIssues}</Badge>
-                          ) : (
-                            <span className="text-muted-foreground">0</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => navigate(`/admin/university/${uni.id}`)}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+    <DashboardLayout title="Super Admin Dashboard">
+      <div className="space-y-8">
+        <GlobalStatsCards {...statsData} />
+        
+        {/* University Performance Overview */}
+        <Card className="p-6">
+          <h2 className="text-2xl font-bold mb-6">University Performance Overview</h2>
+          {loading ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}
             </div>
-          </CardContent>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>University & Location</TableHead>
+                    <TableHead className="text-center">Total Rooms</TableHead>
+                    <TableHead className="text-center">Inspected</TableHead>
+                    <TableHead className="text-center">Avg Score</TableHead>
+                    <TableHead className="text-center">Critical Issues</TableHead>
+                    <TableHead className="text-center">Ready Rooms</TableHead>
+                    <TableHead className="text-center">Opening Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {universityPerformance.map(uni => (
+                    <TableRow 
+                      key={uni.id}
+                      className="hover:bg-muted/50 cursor-pointer"
+                      onClick={() => navigate(`/university/dashboard`)}
+                    >
+                      <TableCell>
+                        <div>
+                          <div className="font-bold">{uni.name}</div>
+                          <div className="text-sm text-muted-foreground">{uni.location}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">{uni.totalRooms}</TableCell>
+                      <TableCell className="text-center">
+                        <div>
+                          <div className="font-bold">{uni.inspectedCount}</div>
+                          <div className="text-xs text-muted-foreground">{uni.inspectedPercentage}%</div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          <span className={getScoreColor(uni.avgScore)}>{uni.avgScore}%</span>
+                          {getStatusBadge(uni.avgScore)}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {uni.criticalCount > 0 ? (
+                          <Badge variant="destructive">{uni.criticalCount}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">0</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className="bg-green-500">{uni.readyCount}</Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {uni.openingDate ? (
+                          <div>
+                            <div className="text-sm">{new Date(uni.openingDate).toLocaleDateString()}</div>
+                            {uni.daysUntilOpening > 0 && (
+                              <div className={`text-xs ${uni.daysUntilOpening < 7 ? 'text-red-600 font-bold' : 'text-muted-foreground'}`}>
+                                {uni.daysUntilOpening} days
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">Not set</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button size="sm" variant="ghost">
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </Card>
+        
+        <AdvancedFilters
+          universities={universities}
+          inspectors={inspectors}
+          filters={filters}
+          onFiltersChange={setFilters}
+          onApply={applyFilters}
+          onReset={() => {
+            setFilters({
+              universityIds: [],
+              status: [],
+              dateFrom: "",
+              dateTo: "",
+              inspectorId: "",
+              minScore: 0,
+              maxScore: 100,
+              issueSeverity: []
+            });
+          }}
+        />
+        
+        <div>
+          <h2 className="text-2xl font-bold mb-4">All Inspections</h2>
+          <InspectionsTable 
+            inspections={filteredInspections.length > 0 ? filteredInspections : inspections} 
+            loading={loading} 
+          />
+        </div>
+        
+        <AnalyticsCharts
+          progressData={progressData}
+          scoreDistribution={scoreDistribution}
+          issuesByCategory={issuesByCategory}
+          universityComparison={universityComparison}
+        />
+        
+        <ReportGenerator
+          universities={universities}
+          inspectors={inspectors}
+          onGenerateReport={handleGenerateReport}
+        />
       </div>
     </DashboardLayout>
   );
