@@ -7,6 +7,7 @@ interface PreInspectionInstructionsProps {
     sharing: string;
     hasAc: boolean;
     hostelType: string;
+    capacity?: number;
   };
   onStartRecording: () => void;
 }
@@ -15,7 +16,10 @@ export default function PreInspectionInstructions({
   roomConfig, 
   onStartRecording 
 }: PreInspectionInstructionsProps) {
-  const sharingCount = parseInt(roomConfig.sharing.split('_')[0]);
+  const sharingCount =
+    typeof roomConfig.capacity === "number" && roomConfig.capacity > 0
+      ? roomConfig.capacity
+      : parseInt(String(roomConfig.sharing).split("_")[0]) || 2;
   const socketCount = sharingCount * 2;
 
   return (

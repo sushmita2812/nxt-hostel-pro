@@ -61,6 +61,7 @@ export default function InspectionSession() {
           hostelType: hostelType,
           roomNumber: roomData.room_number,
           floor: roomData.floor,
+          capacity: roomData.capacity,
           universityName: roomData.universities?.name,
           universityLocation: roomData.universities?.location
         });
@@ -215,19 +216,67 @@ export default function InspectionSession() {
         await supabase.from('issues').insert(issuesToSave);
       }
 
+      // Generate detailed AI report using Lovable AI (same as voice inspections)
+      let reportData: any = null;
+      try {
+        const roomInfoForReport = {
+          roomNumber: roomConfig.roomNumber,
+          roomType: String(roomConfig.sharing).replace(/_/g, ' '),
+          university: roomConfig.universityName,
+          universityLocation: roomConfig.universityLocation,
+          hostelType: roomConfig.hostelType,
+          block: (inspection.ai_analysis as any)?.block,
+          floor: roomConfig.floor,
+        };
+
+        const mediaFilesForReport = [
+          { type: 'video', path: videoPath, name: 'room_video.webm' },
+          ...photoUrls.map((url, idx) => ({
+            type: 'image',
+            path: url,
+            name: `evidence_${idx}.jpg`,
+          })),
+        ];
+
+        const { data: reportResponse, error: reportError } = await supabase.functions.invoke('generate-inspection-report', {
+          body: {
+            chatHistory: [],
+            roomInfo: roomInfoForReport,
+            issues: issuesToSave,
+            mediaFiles: mediaFilesForReport,
+          },
+        });
+
+        if (reportError) {
+          console.error('Report generation error:', reportError);
+        } else {
+          reportData = reportResponse?.report;
+        }
+      } catch (reportError) {
+        console.error('Error calling generate-inspection-report:', reportError);
+      }
+
+      const existingAnalysis = (inspection.ai_analysis as any) || {};
+
+      const mergedAnalysis = {
+        ...existingAnalysis,
+        ...(reportData || {}),
+        video_url: videoPath,
+        video_analysis: {
+          analysis: aiAnalysis.analysis,
+          confirmed_issues: confirmedIssues,
+          quality_score: aiAnalysis.qualityScore,
+          hostelType: roomConfig.hostelType,
+        },
+      };
+
       // Update inspection with results
       await supabase
         .from('inspections')
         .update({
           status: 'submitted',
-          overall_score: aiAnalysis.qualityScore,
-          ai_analysis: {
-            video_url: videoPath,
-            analysis: aiAnalysis.analysis,
-            confirmed_issues: confirmedIssues,
-            quality_score: aiAnalysis.qualityScore,
-            hostelType: roomConfig.hostelType
-          },
+          overall_score: reportData?.summary?.overallScore ?? aiAnalysis.qualityScore,
+          ai_analysis: mergedAnalysis,
           submitted_at: new Date().toISOString()
         })
         .eq('id', inspectionId);
@@ -236,7 +285,7 @@ export default function InspectionSession() {
       await supabase
         .from('rooms')
         .update({
-          latest_score: aiAnalysis.qualityScore,
+          latest_score: reportData?.summary?.overallScore ?? aiAnalysis.qualityScore,
           current_status: aiAnalysis.qualityScore >= 90 ? 'ready' : 
                          aiAnalysis.qualityScore >= 70 ? 'needs_minor_fixes' :
                          aiAnalysis.qualityScore >= 50 ? 'needs_urgent_fixes' : 'blocked'

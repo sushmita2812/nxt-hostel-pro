@@ -141,8 +141,11 @@ serve(async (req) => {
 });
 
 function generateChecklist(config: any) {
-  const { sharing, hasAc, hostelType } = config;
-  const sharingCount = parseInt(sharing.split('_')[0]);
+  const { sharing, hasAc, hostelType, capacity } = config;
+  const sharingCount =
+    typeof capacity === "number" && capacity > 0
+      ? capacity
+      : parseInt(String(sharing).split("_")[0]) || 2;
 
   const checklist: any = {
     furniture: {
