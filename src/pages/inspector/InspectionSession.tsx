@@ -245,7 +245,7 @@ export default function InspectionSession() {
 
       toast.dismiss();
       toast.success("Inspection completed!");
-      navigate(`/inspector/report/${inspectionId}`);
+      navigate(`/inspector/inspection/${inspectionId}/report`);
       
     } catch (error) {
       console.error("Error saving inspection:", error);

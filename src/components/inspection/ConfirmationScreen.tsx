@@ -90,24 +90,27 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
   };
 
   return (
-    <div className="min-h-screen bg-background p-4 pb-24">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold">Confirm AI Findings</h1>
-          <p className="text-muted-foreground">
-            Review and confirm the issues detected, then provide photo evidence
+    <div className="min-h-screen bg-background p-2 sm:p-4 pb-32">
+      <div className="max-w-3xl mx-auto space-y-4 sm:space-y-6">
+        <div className="space-y-1 sm:space-y-2">
+          <h1 className="text-xl sm:text-2xl font-bold">Confirm AI Findings</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">
+            Review and confirm each issue, then provide photo evidence
           </p>
         </div>
 
         {analysis.discrepancies?.length > 0 && (
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Item Discrepancies</h2>
+          <div className="space-y-3 sm:space-y-4">
+            <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Item Discrepancies ({analysis.discrepancies.length})
+            </h2>
             {analysis.discrepancies.map((item: any, idx: number) => (
-              <Card key={idx} className="p-4 space-y-3">
-                <div className="flex items-start justify-between gap-4">
+              <Card key={idx} className="p-3 sm:p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2 sm:gap-4">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h3 className="font-semibold capitalize">{item.item.replace(/_/g, ' ')}</h3>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <h3 className="font-semibold capitalize text-sm sm:text-base">{item.item.replace(/_/g, ' ')}</h3>
                       <Badge variant={getSeverityColor(item.severity)}>
                         {item.severity}
                       </Badge>
@@ -120,7 +123,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <Button
                     size="sm"
                     variant={confirmations[idx] === true ? "default" : "outline"}
@@ -128,7 +131,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                     className="flex-1"
                   >
                     <CheckCircle className="h-4 w-4 mr-1" />
-                    YES, CONFIRM
+                    <span className="text-xs sm:text-sm">YES, CONFIRM</span>
                   </Button>
                   <Button
                     size="sm"
@@ -137,7 +140,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                     className="flex-1"
                   >
                     <XCircle className="h-4 w-4 mr-1" />
-                    NO, AI WRONG
+                    <span className="text-xs sm:text-sm">NO, AI WRONG</span>
                   </Button>
                 </div>
 
@@ -157,18 +160,24 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
         )}
 
         {analysis.condition_issues?.length > 0 && (
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Condition Issues - Photo Evidence Required</h2>
+          <div className="space-y-3 sm:space-y-4">
+            <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2">
+              <Camera className="h-5 w-5 text-primary" />
+              Condition Issues - Photo Evidence Required ({analysis.condition_issues.length})
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground bg-amber-50 dark:bg-amber-950 p-3 rounded-lg border border-amber-200 dark:border-amber-800">
+              📸 <strong>Important:</strong> Take clear photos showing the issue for each item below. Photos will appear in the final inspection report.
+            </p>
             {analysis.condition_issues.map((issue: any, idx: number) => {
               const issueIndex = (analysis.discrepancies?.length || 0) + idx;
               const photos = evidencePhotos[issueIndex] || [];
 
               return (
-                <Card key={idx} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-4">
+                <Card key={idx} className="p-3 sm:p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2 sm:gap-4">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-semibold capitalize">{issue.item.replace(/_/g, ' ')}</h3>
+                      <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <h3 className="font-semibold capitalize text-sm sm:text-base">{issue.item.replace(/_/g, ' ')}</h3>
                         <Badge variant={getSeverityColor(issue.severity)}>
                           {issue.severity}
                         </Badge>
@@ -187,26 +196,37 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
 
                   <Button
                     onClick={() => handlePhotoCapture(issueIndex)}
-                    variant="outline"
+                    variant={photos.length > 0 ? "outline" : "default"}
+                    size="sm"
                     className="w-full"
                   >
                     <Camera className="h-4 w-4 mr-2" />
-                    TAKE PHOTO / VIDEO
+                    <span className="text-xs sm:text-sm">
+                      {photos.length > 0 ? `ADD MORE (${photos.length} added)` : 'TAKE PHOTO / VIDEO'}
+                    </span>
                   </Button>
 
                   {photos.length > 0 && (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {photos.map((photo, photoIdx) => (
                         <div key={photoIdx} className="relative aspect-square">
-                          <img
-                            src={URL.createObjectURL(photo)}
-                            alt={`Evidence ${photoIdx + 1}`}
-                            className="w-full h-full object-cover rounded"
-                          />
+                          {photo.type.startsWith('video/') ? (
+                            <video
+                              src={URL.createObjectURL(photo)}
+                              className="w-full h-full object-cover rounded"
+                              controls
+                            />
+                          ) : (
+                            <img
+                              src={URL.createObjectURL(photo)}
+                              alt={`Evidence ${photoIdx + 1}`}
+                              className="w-full h-full object-cover rounded"
+                            />
+                          )}
                           <Button
                             size="sm"
                             variant="destructive"
-                            className="absolute top-1 right-1 h-6 w-6 p-0"
+                            className="absolute top-1 right-1 h-6 w-6 p-0 text-sm"
                             onClick={() => removePhoto(issueIndex, photoIdx)}
                           >
                             ×
@@ -217,7 +237,9 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                   )}
 
                   {photos.length === 0 && (
-                    <p className="text-sm text-destructive">⚠️ At least 1 photo required</p>
+                    <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
+                      <p className="text-xs sm:text-sm text-destructive font-medium">⚠️ Photo evidence required - tap button above to capture</p>
+                    </div>
                   )}
                 </Card>
               );
@@ -225,21 +247,26 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
           </div>
         )}
 
-        <div className="sticky bottom-4 bg-background p-4 border rounded-lg shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium">
-              Progress: {Object.keys(confirmations).length} / {(analysis.discrepancies?.length || 0) + (analysis.condition_issues?.length || 0)} confirmed
-            </span>
+        <div className="fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-sm p-3 sm:p-4 border-t shadow-lg z-50">
+          <div className="max-w-3xl mx-auto space-y-2">
+            <div className="flex items-center justify-between text-xs sm:text-sm">
+              <span className="font-medium">
+                Confirmed: {Object.keys(confirmations).length} / {(analysis.discrepancies?.length || 0) + (analysis.condition_issues?.length || 0)}
+              </span>
+              <span className="text-muted-foreground">
+                Photos: {Object.values(evidencePhotos).flat().length}
+              </span>
+            </div>
+            <Button
+              onClick={handleSubmit}
+              disabled={!canProceed()}
+              size="lg"
+              className="w-full text-sm sm:text-base"
+            >
+              <CheckCircle className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
+              {canProceed() ? 'GENERATE REPORT' : 'COMPLETE ALL CONFIRMATIONS & PHOTOS'}
+            </Button>
           </div>
-          <Button
-            onClick={handleSubmit}
-            disabled={!canProceed()}
-            size="lg"
-            className="w-full"
-          >
-            <CheckCircle className="mr-2 h-5 w-5" />
-            CONFIRM ALL & GENERATE REPORT
-          </Button>
         </div>
       </div>
     </div>
