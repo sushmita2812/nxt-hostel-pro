@@ -113,7 +113,7 @@ export function GlobalStatsCards({
         trend={newUniversitiesThisMonth > 0 ? `+${newUniversitiesThisMonth} this month` : undefined}
         gradientFrom="hsl(217, 91%, 60%)"
         gradientTo="hsl(221, 83%, 53%)"
-        navigateTo="/admin/universities"
+        navigateTo="/admin/all-universities"
       />
       
       <StatsCard
@@ -124,7 +124,7 @@ export function GlobalStatsCards({
         percentage={inspectionPercentage}
         gradientFrom="hsl(142, 71%, 45%)"
         gradientTo="hsl(142, 76%, 36%)"
-        navigateTo="/admin/inspections?status=completed"
+        navigateTo="/admin/inspected-rooms"
       />
       
       <StatsCard
