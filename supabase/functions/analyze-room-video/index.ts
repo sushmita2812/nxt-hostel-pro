@@ -109,14 +109,15 @@ serve(async (req) => {
 
     console.log('Analysis parsed successfully');
 
-    const qualityScore = calculateQualityScore(analysisResult, checklist);
+    const enforcedAnalysis = enforceChecklistRules(analysisResult, checklist, roomConfig);
+    const qualityScore = calculateQualityScore(enforcedAnalysis, checklist);
 
     console.log('Quality score calculated:', qualityScore);
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        analysis: analysisResult,
+        analysis: enforcedAnalysis,
         qualityScore,
         checklist 
       }),
@@ -277,6 +278,72 @@ JSON format:
   },
   "overall_summary": "Brief summary"
 }`;
+}
+
+function enforceChecklistRules(analysis: any, checklist: any, config: any) {
+  const result = { ...analysis };
+  result.items_found = result.items_found || {};
+  result.discrepancies = result.discrepancies || [];
+  result.condition_issues = result.condition_issues || [];
+
+  const existingDiscrepancies = new Set(
+    (result.discrepancies as any[]).map((d: any) => `${d.item}|${d.expected}|${d.found}`)
+  );
+
+  for (const [sectionKey, sectionValue] of Object.entries(checklist || {})) {
+    if (!sectionValue || typeof sectionValue !== 'object') continue;
+
+    for (const [itemKey, itemConfig] of Object.entries<any>(sectionValue as any)) {
+      const expected = (itemConfig as any).expected ?? 0;
+      if (!expected || expected <= 0) continue;
+
+      const existingItem = (result.items_found as any)[itemKey] || {};
+      const found = typeof existingItem.count === 'number' ? existingItem.count : 0;
+
+      if (!(result.items_found as any)[itemKey]) {
+        (result.items_found as any)[itemKey] = {
+          ...existingItem,
+          count: found,
+          condition: found === 0 ? 'missing' : existingItem.condition || 'unknown',
+          issues: existingItem.issues || [],
+        };
+      }
+
+      if (found < expected) {
+        const key = `${itemKey}|${expected}|${found}`;
+        if (existingDiscrepancies.has(key)) continue;
+
+        const severity =
+          (itemConfig as any).critical
+            ? 'critical'
+            : (itemConfig as any).priority === 'high'
+            ? 'high'
+            : (itemConfig as any).priority === 'medium'
+            ? 'medium'
+            : 'low';
+
+        (result.discrepancies as any[]).push({
+          item: itemKey,
+          expected,
+          found,
+          severity,
+          student_impact: `Students have fewer ${itemKey.replace(/_/g, ' ')} than required (${found}/${expected}).`,
+          reasoning:
+            found === 0
+              ? `${itemKey.replace(/_/g, ' ')} were not visible in the inspection video, so they are treated as missing.`
+              : `Only ${found} of required ${expected} ${itemKey.replace(/_/g, ' ')} detected in the video.`,
+          confirmation_question: `Please confirm the actual count of ${itemKey.replace(
+            /_/g,
+            ' '
+          )} in the room and upload photo evidence.`,
+        });
+
+        existingDiscrepancies.add(key);
+      }
+    }
+  }
+
+  return result;
 }
 
 function calculateQualityScore(analysis: any, checklist: any) {
