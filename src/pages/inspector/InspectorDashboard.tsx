@@ -137,12 +137,22 @@ export default function InspectorDashboard() {
         setSelectedUniversity(activeUni);
       }
 
-      // Calculate average time (mock - you can calculate from actual data later)
-      const todayCompleted = processedInspections.filter(
-        i => (i.status === 'submitted' || i.status === 'approved') && new Date(i.created_at) >= today
+      // Calculate REAL average time per room from completed inspections
+      const completedWithTimes = processedInspections.filter(
+        i => (i.status === 'submitted' || i.status === 'approved') && i.submitted_at
       );
-      if (todayCompleted.length > 0) {
-        setAvgTimePerRoom(2.5);
+      
+      if (completedWithTimes.length > 0) {
+        const totalMinutes = completedWithTimes.reduce((sum, i) => {
+          const start = new Date(i.created_at).getTime();
+          const end = new Date(i.submitted_at).getTime();
+          const minutes = (end - start) / (1000 * 60);
+          return sum + minutes;
+        }, 0);
+        const avgMinutes = totalMinutes / completedWithTimes.length;
+        setAvgTimePerRoom(Math.round(avgMinutes * 10) / 10); // Round to 1 decimal
+      } else {
+        setAvgTimePerRoom(0);
       }
 
       // Count critical issues found today
@@ -199,17 +209,25 @@ export default function InspectorDashboard() {
     navigate('/login');
   };
 
-  // Filter inspections
-  let filteredInspections = inspections.filter(insp => {
-    if (filter === 'completed') return insp.status === 'submitted' || insp.status === 'approved';
-    if (filter === 'critical') return insp.critical_issues_count > 0;
-    if (filter === 'ready') return insp.overall_score >= 90;
-    return true;
-  });
-
-  // Filter by university
+  // First filter by university
+  let baseFilteredInspections = inspections;
   if (universityFilter !== 'all') {
-    filteredInspections = filteredInspections.filter(i => i.university_id === universityFilter);
+    baseFilteredInspections = inspections.filter(i => i.university_id === universityFilter);
+  }
+
+  // Calculate counts from university-filtered inspections
+  const completedCount = baseFilteredInspections.filter(i => i.status === 'submitted' || i.status === 'approved').length;
+  const criticalCount = baseFilteredInspections.filter(i => i.critical_issues_count > 0).length;
+  const readyCount = baseFilteredInspections.filter(i => i.overall_score >= 90).length;
+
+  // Then apply status filter on top of university filter
+  let filteredInspections = baseFilteredInspections;
+  if (filter === 'completed') {
+    filteredInspections = baseFilteredInspections.filter(i => i.status === 'submitted' || i.status === 'approved');
+  } else if (filter === 'critical') {
+    filteredInspections = baseFilteredInspections.filter(i => i.critical_issues_count > 0);
+  } else if (filter === 'ready') {
+    filteredInspections = baseFilteredInspections.filter(i => i.overall_score >= 90);
   }
 
   const inProgressCount = inspections.filter(i => i.status === 'draft').length;
@@ -220,10 +238,6 @@ export default function InspectorDashboard() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
-
-  const completedCount = inspections.filter(i => i.status === 'submitted' || i.status === 'approved').length;
-  const criticalCount = inspections.filter(i => i.critical_issues_count > 0).length;
-  const readyCount = inspections.filter(i => i.overall_score >= 90).length;
 
   // Calculate totals across all universities (using nxtwave_assigned_rooms)
   const totalAssigned = universities.reduce((sum, u) => sum + u.nxtwave_assigned_rooms, 0);
@@ -493,7 +507,7 @@ export default function InspectorDashboard() {
                   : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
               }`}
             >
-              All Inspections ({filteredInspections.length})
+              All Inspections ({baseFilteredInspections.length})
             </button>
             <button 
               onClick={() => setFilter('completed')}
