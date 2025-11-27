@@ -89,7 +89,6 @@ export default function InspectionReport() {
 
   const fetchInspectionReport = async () => {
     try {
-      // Fetch inspection with room and university data
       const { data: inspData, error: inspError } = await supabase
         .from('inspections')
         .select(`
@@ -105,6 +104,34 @@ export default function InspectionReport() {
         `)
         .eq('id', inspectionId)
         .single();
+
+      if (inspError) throw inspError;
+
+      // For video inspections, get video and photos from ai_analysis
+      const aiAnalysis = inspData?.ai_analysis as any;
+      if (aiAnalysis?.video_url) {
+        const videoUrl = supabase.storage.from('inspection-media').getPublicUrl(aiAnalysis.video_url).data.publicUrl;
+        
+        const videoMedia = [{
+          id: 'video',
+          media_type: 'video',
+          storage_path: videoUrl,
+          uploaded_at: inspData.created_at
+        }];
+
+        setMedia(videoMedia);
+      } else {
+        // Original chat-based inspection media
+        const { data: mediaData } = await supabase
+          .from('inspection_media')
+          .select('*')
+          .eq('inspection_id', inspectionId)
+          .order('uploaded_at', { ascending: true });
+        
+        if (mediaData) setMedia(mediaData);
+      }
+
+      setInspection(inspData);
 
       if (inspError) throw inspError;
       setInspection(inspData);
