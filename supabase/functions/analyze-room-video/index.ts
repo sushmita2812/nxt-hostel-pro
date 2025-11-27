@@ -24,12 +24,23 @@ serve(async (req) => {
 
     // Extract base64 data (remove data:video/webm;base64, prefix)
     const base64Data = videoBase64.split(',')[1];
+    
+    // Check video size (base64 is ~33% larger than original)
+    const videoSizeInBytes = (base64Data.length * 3) / 4;
+    const videoSizeInMB = videoSizeInBytes / (1024 * 1024);
+    console.log(`Video size: ${videoSizeInMB.toFixed(2)} MB`);
+    
+    if (videoSizeInMB > 15) {
+      throw new Error(`Video too large (${videoSizeInMB.toFixed(2)} MB). Please record a shorter video (max 15 MB).`);
+    }
 
     // Generate dynamic checklist based on room configuration
     const checklist = generateChecklist(roomConfig);
 
     // Build analysis prompt
     const prompt = buildAnalysisPrompt(roomConfig, checklist);
+    
+    console.log('Sending video to Gemini for analysis...');
     
     // Analyze video with Gemini 2.0 Flash using inline base64 data
     const analysisResponse = await fetch(
@@ -52,24 +63,60 @@ serve(async (req) => {
           generationConfig: {
             temperature: 0.4,
             maxOutputTokens: 4096,
+            responseMimeType: 'application/json',
           }
         })
       }
     );
+    
+    console.log('Gemini response status:', analysisResponse.status);
+    
+    if (!analysisResponse.ok) {
+      const errorText = await analysisResponse.text();
+      console.error('Gemini API error:', errorText);
+      throw new Error(`Gemini API error (${analysisResponse.status}): ${errorText}`);
+    }
 
     const analysisData = await analysisResponse.json();
+    console.log('Gemini response received');
+    
+    // Check for error in response
+    if (analysisData.error) {
+      console.error('Gemini error:', analysisData.error);
+      throw new Error(`Gemini error: ${analysisData.error.message || 'Unknown error'}`);
+    }
+    
     const responseText = analysisData.candidates?.[0]?.content?.parts?.[0]?.text;
     
     if (!responseText) {
-      throw new Error('No response from Gemini');
+      console.error('No response text from Gemini:', JSON.stringify(analysisData));
+      throw new Error('No response from Gemini AI. Please try again.');
     }
 
-    // Parse JSON response
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    const analysisResult = JSON.parse(jsonMatch ? jsonMatch[0] : responseText);
+    console.log('Response text length:', responseText.length);
+
+    // Parse JSON response - with responseMimeType set, it should be valid JSON
+    let analysisResult;
+    try {
+      // Try direct parse first (since we set responseMimeType)
+      analysisResult = JSON.parse(responseText);
+    } catch (e) {
+      // Fallback: try to extract JSON from markdown or text
+      console.log('Direct parse failed, trying to extract JSON...');
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        console.error('No JSON found in response:', responseText.substring(0, 500));
+        throw new Error('Invalid response format from Gemini. Please try recording the video again.');
+      }
+      analysisResult = JSON.parse(jsonMatch[0]);
+    }
+
+    console.log('Analysis parsed successfully');
 
     // Calculate quality score
     const qualityScore = calculateQualityScore(analysisResult, checklist);
+
+    console.log('Quality score calculated:', qualityScore);
 
     return new Response(
       JSON.stringify({ 
@@ -84,7 +131,10 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in analyze-room-video:', error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ 
+        error: error instanceof Error ? error.message : 'Unknown error occurred during video analysis',
+        details: error instanceof Error ? error.stack : undefined
+      }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
