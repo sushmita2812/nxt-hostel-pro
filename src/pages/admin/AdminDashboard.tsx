@@ -183,19 +183,28 @@ export default function AdminDashboard() {
       
       // Calculate university performance using nxtwave_assigned_rooms
       const perfData: UniversityPerformance[] = uniData?.map(uni => {
-        const uniInspections = completedInspections.filter(i => i.rooms.universities.id === uni.id);
-        const avgScore = uniInspections.length > 0
-          ? Math.round(uniInspections.reduce((sum, i) => sum + (i.overall_score || 0), 0) / uniInspections.length)
-          : 0;
-        
-        const daysUntil = uni.opening_date 
-          ? Math.ceil((new Date(uni.opening_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-          : 0;
-        
-        // Use nxtwave_assigned_rooms for calculations
-        const nxtwaveRooms = uni.nxtwave_assigned_rooms || 0;
-        
-        return {
+      const uniInspections = completedInspections.filter(i => i.rooms.universities.id === uni.id);
+      
+      // Calculate average score across all NxtWave-assigned rooms
+      // Uninspected rooms are treated as having 0 score so the university
+      // average reflects overall completion, not just inspected rooms.
+      const nxtwaveRooms = uni.nxtwave_assigned_rooms || 0;
+      const totalPossibleScore = nxtwaveRooms * 100;
+      const totalAchievedScore = uniInspections.reduce(
+        (sum, i) => sum + (i.overall_score || 0),
+        0
+      );
+      const avgScore = totalPossibleScore > 0
+        ? Math.round((totalAchievedScore / totalPossibleScore) * 100)
+        : 0;
+      
+      const daysUntil = uni.opening_date 
+        ? Math.ceil((new Date(uni.opening_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+        : 0;
+      
+      // Use nxtwave_assigned_rooms for calculations
+      
+      return {
           id: uni.id,
           name: uni.name,
           location: uni.location,
