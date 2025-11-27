@@ -138,6 +138,12 @@ export function InspectionChatView({
   const sendMessage = async (content: string, mediaUrl?: string, mediaType?: 'image' | 'video') => {
     if (isLoading) return;
 
+    // Stop any ongoing speech when user sends a message
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setPlayingMessageId(null);
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',

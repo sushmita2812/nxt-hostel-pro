@@ -63,8 +63,7 @@ export default function NewInspection() {
            formData.block && 
            formData.sharing !== null && 
            formData.hasAC !== null && 
-           formData.hostelType &&
-           formData.totalRoomsToInspect > 0;
+           formData.hostelType;
   };
 
   const handleStartInspection = async () => {
@@ -284,44 +283,6 @@ export default function NewInspection() {
               </div>
             )}
 
-            {/* Total Rooms to Inspect */}
-            {selectedUniversity && (
-              <div>
-                <label className="block text-sm font-bold text-foreground mb-2">
-                  Number of Rooms to Inspect * 
-                  <span className="font-normal text-muted-foreground ml-2">
-                    (Total: {selectedUniversity.total_rooms || 'N/A'} rooms)
-                  </span>
-                </label>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                  {getRoomCountOptions().map(count => (
-                    <button
-                      key={count}
-                      type="button"
-                      onClick={() => setFormData({...formData, totalRoomsToInspect: count})}
-                      className={`py-3 rounded-lg font-bold text-lg transition-all ${
-                        formData.totalRoomsToInspect === count
-                          ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                      }`}
-                    >
-                      {count}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-3">
-                  <label className="block text-xs text-muted-foreground mb-1">Or enter custom number:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max={selectedUniversity.total_rooms || 1000}
-                    value={formData.totalRoomsToInspect}
-                    onChange={(e) => setFormData({...formData, totalRoomsToInspect: parseInt(e.target.value) || 1})}
-                    className="w-full px-4 py-2 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary bg-background text-foreground"
-                  />
-                </div>
-              </div>
-            )}
 
             {/* Room Number */}
             <div>
@@ -428,10 +389,6 @@ export default function NewInspection() {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">University:</span>
                     <span className="font-bold text-foreground">{selectedUniversity?.name}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Rooms to Inspect:</span>
-                    <span className="font-bold text-primary">{formData.totalRoomsToInspect} rooms</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Starting Room:</span>
