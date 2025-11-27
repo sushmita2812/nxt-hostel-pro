@@ -133,8 +133,8 @@ export function GlobalStatsCards({
         value={criticalIssues}
         subtitle="Requiring immediate attention"
         icon={<AlertTriangle className="h-6 w-6" />}
-        gradientFrom={criticalIssues > 0 ? "hsl(0, 84%, 60%)" : "hsl(142, 71%, 45%)"}
-        gradientTo={criticalIssues > 0 ? "hsl(0, 72%, 51%)" : "hsl(142, 76%, 36%)"}
+        gradientFrom="hsl(0, 84%, 60%)"
+        gradientTo="hsl(0, 72%, 51%)"
         navigateTo="/admin/critical-issues"
         pulsing={criticalIssues > 0}
       />
