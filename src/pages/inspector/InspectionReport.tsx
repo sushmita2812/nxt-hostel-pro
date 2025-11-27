@@ -217,7 +217,12 @@ export default function InspectionReport() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <div>
-              <h1 className="text-2xl font-bold">Inspection Report</h1>
+              <h1 className="text-2xl font-bold flex items-center gap-2">
+                Inspection Report
+                {inspection.is_reinspection && (
+                  <Badge className="bg-amber-500 text-white">Reinspection</Badge>
+                )}
+              </h1>
               <p className="text-primary-foreground/70 print:text-gray-600">
                 Room {inspection.rooms?.room_number} • {inspection.rooms?.universities?.name}
               </p>
@@ -293,27 +298,29 @@ export default function InspectionReport() {
                   })}</span>
                 </div>
                 <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Floor:</span>
+                  <span className="font-semibold">{inspection.rooms?.floor}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Room Number:</span>
+                  <span className="font-semibold">{inspection.rooms?.room_number}</span>
+                </div>
+                <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Room Type:</span>
                   <Badge variant="outline">{inspection.rooms?.room_type?.replace(/_/g, ' ')}</Badge>
                 </div>
                 {aiAnalysis.hostelType && (
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Hostel:</span>
-                    <Badge variant="secondary">
-                      {aiAnalysis.hostelType === 'boys' ? '👨 Boys Hostel' : '👩 Girls Hostel'}
-                    </Badge>
+                    <span className="text-muted-foreground">Hostel Type:</span>
+                    <Badge variant="outline">{aiAnalysis.hostelType === 'boys' ? '👨 Boys Hostel' : '👩 Girls Hostel'}</Badge>
                   </div>
                 )}
                 {aiAnalysis.block && (
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Building/Block:</span>
-                    <span className="font-medium">{aiAnalysis.block}</span>
+                    <span className="text-muted-foreground">Block/Hostel Name:</span>
+                    <span className="font-semibold">{aiAnalysis.block}</span>
                   </div>
                 )}
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground">Floor:</span>
-                  <span>{inspection.rooms?.floor}</span>
-                </div>
               </div>
             </div>
           </CardContent>
