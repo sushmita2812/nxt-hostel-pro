@@ -13,6 +13,7 @@ export default function NewInspection() {
   const [universities, setUniversities] = useState<any[]>([]);
   const [selectedUniversity, setSelectedUniversity] = useState<any>(null);
   const preselectedUniversityId = location.state?.universityId;
+  const preselectedHostelType = location.state?.hostelType || '';
   const [formData, setFormData] = useState({
     universityId: preselectedUniversityId || '',
     roomNumber: '',
@@ -20,7 +21,7 @@ export default function NewInspection() {
     floor: '',
     sharing: null as number | null,
     hasAC: null as boolean | null,
-    hostelType: '',
+    hostelType: preselectedHostelType,
     totalRoomsToInspect: 1
   });
 
@@ -231,36 +232,55 @@ export default function NewInspection() {
               </div>
             )}
 
-            {/* Hostel Type - Moved to top */}
+            {/* Hostel Type - controlled by dashboard when preselected */}
             {selectedUniversity && (
               <div>
                 <label className="block text-sm font-bold text-foreground mb-3">
                   Hostel Type *
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setFormData({...formData, hostelType: 'boys'})}
-                    className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                      formData.hostelType === 'boys'
-                        ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
-                  >
-                    👨 Boys Hostel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormData({...formData, hostelType: 'girls'})}
-                    className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                      formData.hostelType === 'girls'
-                        ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
-                  >
-                    👩 Girls Hostel
-                  </button>
-                </div>
+                {preselectedHostelType ? (
+                  <div className="bg-primary/10 border-2 border-primary/30 rounded-xl p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="text-2xl">
+                        {formData.hostelType === 'boys' ? '👨' : '👩'}
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-muted-foreground uppercase">Selected Hostel</div>
+                        <div className="text-lg font-bold text-foreground">
+                          {formData.hostelType === 'boys' ? 'Boys Hostel' : 'Girls Hostel'}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      Change hostel from the inspector dashboard card if needed.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setFormData({...formData, hostelType: 'boys'})}
+                      className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                        formData.hostelType === 'boys'
+                          ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      👨 Boys Hostel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormData({...formData, hostelType: 'girls'})}
+                      className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                        formData.hostelType === 'girls'
+                          ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      👩 Girls Hostel
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

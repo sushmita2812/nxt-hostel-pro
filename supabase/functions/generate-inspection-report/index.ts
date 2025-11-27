@@ -42,7 +42,10 @@ Issue ${idx + 1}:
 ROOM INFORMATION:
 - Room Number: ${roomInfo?.roomNumber || 'Unknown'}
 - Room Type: ${roomInfo?.roomType || 'Unknown'}
-- University/Hostel: ${roomInfo?.university || 'Unknown'}
+- University Name: ${roomInfo?.university || 'Unknown'}
+- University Location: ${roomInfo?.universityLocation || 'Unknown'}
+- Hostel Type: ${roomInfo?.hostelType || 'Not specified'}
+- Hostel / Block Name: ${roomInfo?.block || 'Not specified'}
 - Floor: ${roomInfo?.floor || 'Unknown'}
 - Inspection Date: ${new Date().toLocaleDateString()}
 

@@ -401,8 +401,7 @@ export default function InspectorDashboard() {
                   }`}
                 >
                   <div 
-                    className="flex items-start justify-between mb-3 cursor-pointer"
-                    onClick={() => navigate('/inspector/new-inspection', { state: { universityId: uni.id } })}
+                    className="flex items-start justify-between mb-3"
                   >
                     <div className="flex-1">
                       <h4 className="font-bold text-gray-900 text-lg hover:text-blue-600 transition-colors">{uni.name}</h4>
@@ -473,8 +472,56 @@ export default function InspectorDashboard() {
                   <p className="text-xs text-gray-500 mt-2">
                     Max rooms available: {uni.total_rooms}
                   </p>
-                  
+
                   {/* Opening Date Display & Edit */}
+                  <div className="mt-3 pt-3 border-t border-gray-200">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-gray-500" />
+                        <span className="text-xs text-gray-600 font-semibold">Opening Date:</span>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditOpeningDateModal(uni);
+                        }}
+                        className="text-blue-600 hover:text-blue-700 text-xs font-semibold"
+                      >
+                        {uni.opening_date ? 'Edit' : 'Set Date'}
+                      </button>
+                    </div>
+                    <p className="text-sm font-semibold text-gray-800 mt-1">
+                      {uni.opening_date 
+                        ? new Date(uni.opening_date).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric'
+                          })
+                        : 'Not set'}
+                    </p>
+                  </div>
+
+                  {/* Start Inspection Buttons for Boys and Girls Hostels */}
+                  <div className="mt-4">
+                    <p className="text-xs text-gray-600 font-semibold mb-2">Start Inspection</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'boys' } })}
+                        className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                      >
+                        👨 Boys Hostel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'girls' } })}
+                        className="px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                      >
+                        👩 Girls Hostel
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="mt-3 pt-3 border-t border-gray-200">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
