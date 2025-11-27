@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -7,12 +7,14 @@ import { toast } from 'sonner';
 
 export default function NewInspection() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [universities, setUniversities] = useState<any[]>([]);
   const [selectedUniversity, setSelectedUniversity] = useState<any>(null);
+  const preselectedUniversityId = location.state?.universityId;
   const [formData, setFormData] = useState({
-    universityId: '',
+    universityId: preselectedUniversityId || '',
     roomNumber: '',
     block: '',
     floor: '',
@@ -57,6 +59,7 @@ export default function NewInspection() {
   const isFormComplete = () => {
     return formData.universityId && 
            formData.roomNumber && 
+           formData.block && 
            formData.sharing !== null && 
            formData.hasAC !== null && 
            formData.hostelType &&
@@ -190,25 +193,76 @@ export default function NewInspection() {
           {/* Form */}
           <div className="space-y-6">
             
-            {/* University Selection */}
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-2">
-                Select University *
-              </label>
-              <select
-                value={formData.universityId}
-                onChange={(e) => setFormData({...formData, universityId: e.target.value})}
-                required
-                className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-lg bg-background text-foreground"
-              >
-                <option value="">-- Choose University --</option>
-                {universities.map(uni => (
-                  <option key={uni.id} value={uni.id}>
-                    {uni.name} - {uni.location} ({uni.total_rooms || 0} rooms)
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* University Selection - Only show if not preselected */}
+            {!preselectedUniversityId && (
+              <div>
+                <label className="block text-sm font-bold text-foreground mb-2">
+                  Select University *
+                </label>
+                <select
+                  value={formData.universityId}
+                  onChange={(e) => setFormData({...formData, universityId: e.target.value})}
+                  required
+                  className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-lg bg-background text-foreground"
+                >
+                  <option value="">-- Choose University --</option>
+                  {universities.map(uni => (
+                    <option key={uni.id} value={uni.id}>
+                      {uni.name} - {uni.location} ({uni.total_rooms || 0} rooms)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Show selected university if preselected */}
+            {preselectedUniversityId && selectedUniversity && (
+              <div className="bg-primary/10 border-2 border-primary/30 rounded-xl p-4">
+                <div className="flex items-center gap-3">
+                  <div className="text-3xl">🏛️</div>
+                  <div>
+                    <label className="block text-xs font-bold text-muted-foreground mb-1">
+                      SELECTED UNIVERSITY
+                    </label>
+                    <div className="text-xl font-bold text-foreground">{selectedUniversity.name}</div>
+                    <div className="text-sm text-muted-foreground">📍 {selectedUniversity.location}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Hostel Type - Moved to top */}
+            {selectedUniversity && (
+              <div>
+                <label className="block text-sm font-bold text-foreground mb-3">
+                  Hostel Type *
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({...formData, hostelType: 'boys'})}
+                    className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                      formData.hostelType === 'boys'
+                        ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    }`}
+                  >
+                    👨 Boys Hostel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({...formData, hostelType: 'girls'})}
+                    className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                      formData.hostelType === 'girls'
+                        ? 'bg-primary text-primary-foreground shadow-lg scale-105'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    }`}
+                  >
+                    👩 Girls Hostel
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Total Rooms to Inspect */}
             {selectedUniversity && (
@@ -264,25 +318,29 @@ export default function NewInspection() {
               />
             </div>
 
-            {/* Block & Floor */}
+            {/* Building/Block Name & Floor */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-bold text-foreground mb-2">Block (Optional)</label>
+                <label className="block text-sm font-bold text-foreground mb-2">
+                  Building/Block Name *
+                </label>
                 <input
                   type="text"
                   value={formData.block}
                   onChange={(e) => setFormData({...formData, block: e.target.value})}
-                  placeholder="e.g., A, B"
+                  placeholder="e.g., Block A, Main Building"
+                  required
                   className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-foreground mb-2">Floor (Optional)</label>
+                <label className="block text-sm font-bold text-foreground mb-2">Floor *</label>
                 <input
                   type="number"
                   value={formData.floor}
                   onChange={(e) => setFormData({...formData, floor: e.target.value})}
-                  placeholder="e.g., 1, 2"
+                  placeholder="e.g., 1, 2, 3"
+                  required
                   className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
                 />
               </div>
@@ -342,37 +400,6 @@ export default function NewInspection() {
               </div>
             </div>
 
-            {/* Hostel Type */}
-            <div>
-              <label className="block text-sm font-bold text-foreground mb-3">
-                Hostel Type *
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setFormData({...formData, hostelType: 'boys'})}
-                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                    formData.hostelType === 'boys'
-                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
-                  👨 Boys Hostel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData({...formData, hostelType: 'girls'})}
-                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                    formData.hostelType === 'girls'
-                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
-                  👩 Girls Hostel
-                </button>
-              </div>
-            </div>
-
             {/* Room Info Card */}
             {isFormComplete() && (
               <div className="bg-primary/5 border-2 border-primary/20 rounded-xl p-6">
@@ -398,12 +425,14 @@ export default function NewInspection() {
                     <span className="text-muted-foreground">Hostel:</span>
                     <span className="font-bold text-foreground">{formData.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</span>
                   </div>
-                  {formData.floor && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Floor:</span>
-                      <span className="font-bold text-foreground">{formData.floor}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Building/Block:</span>
+                    <span className="font-bold text-foreground">{formData.block}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Floor:</span>
+                    <span className="font-bold text-foreground">{formData.floor}</span>
+                  </div>
                 </div>
                 <div className="mt-4 pt-4 border-t border-border">
                   <p className="text-xs text-muted-foreground">
