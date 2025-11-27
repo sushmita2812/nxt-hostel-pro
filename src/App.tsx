@@ -12,6 +12,9 @@ import UserManagement from "./pages/admin/UserManagement";
 import CriticalIssues from "./pages/admin/CriticalIssues";
 import EvidenceGallery from "./pages/admin/EvidenceGallery";
 import UniversityDetail from "./pages/admin/UniversityDetail";
+import AllUniversities from "./pages/admin/AllUniversities";
+import InspectedRooms from "./pages/admin/InspectedRooms";
+import ReadyRooms from "./pages/admin/ReadyRooms";
 import ManagerDashboard from "./pages/manager/ManagerDashboard";
 import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
@@ -74,6 +77,30 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['super_admin']}>
                   <UniversityDetail />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/all-universities"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <AllUniversities />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/inspected-rooms"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <InspectedRooms />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/ready-rooms"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <ReadyRooms />
                 </ProtectedRoute>
               }
             />
