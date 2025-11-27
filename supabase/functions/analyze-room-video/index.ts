@@ -192,14 +192,14 @@ function generateChecklist(config: any) {
 function buildAnalysisPrompt(config: any, checklist: any) {
   return `Analyze this ${config.sharing} ${config.hasAc ? 'AC' : 'Non-AC'} ${config.hostelType} hostel room video.
 
-Expected items: ${JSON.stringify(checklist, null, 2)}
+Expected items (full checklist you MUST use for comparison): ${JSON.stringify(checklist, null, 2)}
 
 Your tasks:
-1. Count each item type exactly (beds, tables, chairs, etc.)
-2. Assess condition of each item (good/poor/broken)
-3. Identify safety hazards (exposed wiring, broken glass, wobbly fan, cracks)
-4. Score cleanliness (0-100 based on walls, floor, dust, stains)
-5. Compare found items vs expected
+1. For EVERY item defined in the checklist, count exactly how many you see (beds, study_tables, study_chairs, wardrobes, mattresses, fan/AC, lights, power_sockets, bathroom and security items).
+2. Assess condition of each item (good/poor/broken) and note any visible damage or malfunction.
+3. Identify safety hazards (exposed wiring, broken glass, wobbly fan, cracks, water leakage, unsafe locks).
+4. Score cleanliness (0-100 based on walls, floor, dust, stains, clutter).
+5. For EVERY checklist item where the found count does NOT match "expected" OR condition is not "good", create an entry in either "discrepancies" (for missing/extra counts) or "condition_issues" (for damage, hazards, or functional problems). Do not skip any mismatched item.
 
 SEVERITY RULES:
 - CRITICAL: Missing beds/tables/chairs/wardrobes, missing/wobbling fan (non-AC), exposed wiring, broken glass, non-functional toilet, structural cracks, missing security items (girls hostel)
@@ -207,7 +207,7 @@ SEVERITY RULES:
 - MEDIUM: Stained mattress, wobbly furniture, cracked mirror, slow drainage, minor wall damage, cleanliness 50-69%
 - LOW: Minor cosmetic damage, cleanliness 70-85%, one non-working light
 
-Respond ONLY with valid JSON (no markdown):
+Respond ONLY with valid JSON (no markdown). Make sure "discrepancies" and "condition_issues" together cover ALL items that are missing, extra, damaged, unsafe, or dirty:
 {
   "items_found": {
     "beds": {"count": X, "condition": "good/poor/broken", "issues": []},
