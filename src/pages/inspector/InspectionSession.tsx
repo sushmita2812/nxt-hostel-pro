@@ -250,15 +250,53 @@ export default function InspectionSession() {
 
   const handleConfirmAll = async (confirmedIssues: any[], evidencePhotos: File[]) => {
     try {
+      // Basic validation before starting any uploads or database writes
+      if (!inspectionId) {
+        toast.error("Inspection ID is missing. Please reopen this inspection and try again.");
+        console.error("Validation error: inspectionId is missing");
+        return;
+      }
+
+      if (!inspection) {
+        toast.error("Inspection details are not loaded. Please go back and reopen this inspection.");
+        console.error("Validation error: inspection object is missing");
+        return;
+      }
+
+      if (!recordedVideo?.blob) {
+        toast.error("No recorded video found. Please record the room video again.");
+        console.error("Validation error: recordedVideo blob is missing");
+        return;
+      }
+
+      if (!roomConfig || !aiAnalysis) {
+        toast.error("Analysis data is missing. Please re-run the AI analysis step.");
+        console.error("Validation error: roomConfig or aiAnalysis missing", {
+          roomConfigExists: !!roomConfig,
+          aiAnalysisExists: !!aiAnalysis,
+        });
+        return;
+      }
+
+      console.log("Starting inspection save", {
+        inspectionId,
+        confirmedIssuesCount: confirmedIssues?.length ?? 0,
+        evidencePhotosCount: evidencePhotos?.length ?? 0,
+      });
+
+      toast.dismiss();
       toast.loading("Generating report...");
 
       // Upload video to storage
       const videoPath = `${inspectionId}/room_video_${Date.now()}.webm`;
       const { error: videoError } = await supabase.storage
         .from('inspection-media')
-        .upload(videoPath, recordedVideo!.blob);
+        .upload(videoPath, recordedVideo.blob);
 
-      if (videoError) throw videoError;
+      if (videoError) {
+        console.error('Video upload failed:', { videoPath, error: videoError });
+        throw new Error('Failed to upload inspection video. Please check your connection and try again.');
+      }
 
       // Upload evidence photos/videos and keep storage paths
       const photoPaths = await Promise.all(
@@ -274,7 +312,15 @@ export default function InspectionSession() {
             .from('inspection-media')
             .upload(photoPath, photo);
 
-          if (error) throw error;
+          if (error) {
+            console.error('Evidence media upload failed:', {
+              index: idx,
+              name: photo.name,
+              path: photoPath,
+              error,
+            });
+            throw new Error('Failed to upload one of the evidence files. Please try again.');
+          }
           return photoPath;
         })
       );
@@ -288,7 +334,7 @@ export default function InspectionSession() {
             media_type: 'video',
             storage_path: videoPath,
             file_name: 'room_video.webm',
-            file_size: recordedVideo!.blob.size,
+            file_size: recordedVideo.blob.size,
           },
           ...photoPaths.map((path, idx) => {
             const isVideo = evidencePhotos[idx].type.startsWith('video/');
@@ -308,9 +354,17 @@ export default function InspectionSession() {
         ])
         .select('id, media_type');
 
-      if (mediaInsertError) throw mediaInsertError;
+      if (mediaInsertError) {
+        console.error('Failed to insert inspection_media records:', mediaInsertError);
+        throw new Error('Failed to save media details. Please try again.');
+      }
 
-      const photoMediaIds = (mediaRecords || [])
+      if (!mediaRecords || !Array.isArray(mediaRecords)) {
+        console.error('Media insert returned no records:', mediaRecords);
+        throw new Error('Failed to retrieve saved media details.');
+      }
+
+      const photoMediaIds = mediaRecords
         .filter((m) => m.media_type === 'photo')
         .map((m) => m.id);
 
@@ -333,7 +387,10 @@ export default function InspectionSession() {
 
       if (issuesToSave.length > 0) {
         const { error: issuesError } = await supabase.from('issues').insert(issuesToSave);
-        if (issuesError) throw issuesError;
+        if (issuesError) {
+          console.error('Failed to save issues:', issuesError, { issuesCount: issuesToSave.length });
+          throw new Error('Failed to save detected issues. Please try again.');
+        }
       }
 
       // Generate detailed AI report using Lovable AI
@@ -473,7 +530,9 @@ export default function InspectionSession() {
     } catch (error) {
       console.error("Error saving inspection:", error);
       toast.dismiss();
-      const message = error instanceof Error ? error.message : 'Failed to save inspection';
+      const message = error instanceof Error && error.message
+        ? error.message
+        : 'Failed to save inspection. Please try again.';
       toast.error(message);
     }
   };
