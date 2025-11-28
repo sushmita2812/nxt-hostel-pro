@@ -240,15 +240,15 @@ CRITICAL INSTRUCTIONS (follow ALL of these strictly):
 CHECKLIST:
 ${JSON.stringify(checklist, null, 2)}
 
-REQUIRED COUNTS:
-- Beds: ${sharing} (1 per student) - CRITICAL
-- Study Tables: ${sharing} (1 per student) - CRITICAL
-- Study Chairs: ${sharing} (1 per student) - CRITICAL
-- Wardrobes: ${sharing} (1 per student) - CRITICAL
-- Mattresses: ${sharing} (1 per student) - CRITICAL
-${hasAc ? `- AC Unit: 1 - HIGH priority` : `- Ceiling Fan: 1 - CRITICAL (only cooling)`}
-- Lights: ${sharing >= 3 ? 3 : 2}
-- Power Sockets: ${sharing * 2} minimum (2 per student) - CRITICAL
+  REQUIRED COUNTS:
+  - Beds: ${sharingCount} (1 per student) - CRITICAL
+  - Study Tables: ${sharingCount} (1 per student) - CRITICAL
+  - Study Chairs: ${sharingCount} (1 per student) - CRITICAL
+  - Wardrobes: ${sharingCount} (1 per student) - CRITICAL
+  - Mattresses: ${sharingCount} (1 per student) - CRITICAL
+  ${hasAc ? `- AC Unit: 1 - HIGH priority` : `- Ceiling Fan: 1 - CRITICAL (only cooling)`}
+  - Lights: ${sharingCount >= 3 ? 3 : 2}
+  - Power Sockets: ${sharingCount * 2} minimum (2 per student) - CRITICAL
 - Toilet: 1 - CRITICAL
 - Washbasin: 1 - HIGH
 - Shower: 1 - HIGH

@@ -80,10 +80,18 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
     const confirmedIssues = [
       ...(analysis.discrepancies || []).map((d: any, idx: number) => {
         const confirmation = confirmations[idx];
+        const actualCount =
+          typeof confirmation === "number" ? confirmation : d.found;
+
+        const hasIssue =
+          typeof d.expected === "number"
+            ? actualCount < d.expected
+            : actualCount < d.found;
+
         return {
           ...d,
-          confirmed: confirmation !== false,
-          actualCount: typeof confirmation === 'number' ? confirmation : d.found,
+          confirmed: hasIssue,
+          actualCount,
         };
       }),
       ...(analysis.condition_issues || []).map((i: any, idx: number) => ({
