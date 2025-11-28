@@ -280,32 +280,39 @@ export default function InspectionSession() {
       );
 
       // Save to inspection_media table with correct media types and paths
-      const { error: mediaInsertError } = await supabase.from('inspection_media').insert([
-        {
-          inspection_id: inspectionId!,
-          media_type: 'video',
-          storage_path: videoPath,
-          file_name: 'room_video.webm',
-          file_size: recordedVideo!.blob.size
-        },
-        ...photoPaths.map((path, idx) => {
-          const isVideo = evidencePhotos[idx].type.startsWith('video/');
-          const defaultExt = isVideo ? 'webm' : 'jpg';
-          const nameExt = evidencePhotos[idx].name?.split('.').pop();
-          const ext = (nameExt || defaultExt).toLowerCase();
-          const safeExt = ext.length <= 5 ? ext : defaultExt;
-
-          return {
+      const { data: mediaRecords, error: mediaInsertError } = await supabase
+        .from('inspection_media')
+        .insert([
+          {
             inspection_id: inspectionId!,
-            media_type: isVideo ? 'video' : 'image',
-            storage_path: path,
-            file_name: evidencePhotos[idx].name || `evidence_${idx}.${safeExt}`,
-            file_size: evidencePhotos[idx].size
-          };
-        })
-      ]);
+            media_type: 'video',
+            storage_path: videoPath,
+            file_name: 'room_video.webm',
+            file_size: recordedVideo!.blob.size,
+          },
+          ...photoPaths.map((path, idx) => {
+            const isVideo = evidencePhotos[idx].type.startsWith('video/');
+            const defaultExt = isVideo ? 'webm' : 'jpg';
+            const nameExt = evidencePhotos[idx].name?.split('.').pop();
+            const ext = (nameExt || defaultExt).toLowerCase();
+            const safeExt = ext.length <= 5 ? ext : defaultExt;
+
+            return {
+              inspection_id: inspectionId!,
+              media_type: isVideo ? 'video' : 'photo',
+              storage_path: path,
+              file_name: evidencePhotos[idx].name || `evidence_${idx}.${safeExt}`,
+              file_size: evidencePhotos[idx].size,
+            };
+          }),
+        ])
+        .select('id, media_type');
 
       if (mediaInsertError) throw mediaInsertError;
+
+      const photoMediaIds = (mediaRecords || [])
+        .filter((m) => m.media_type === 'photo')
+        .map((m) => m.id);
 
       // Save issues to database, including reasoning and linking all evidence paths
       const issuesToSave = confirmedIssues
@@ -321,7 +328,7 @@ export default function InspectionSession() {
           severity: issue.severity,
           category: 'video_inspection',
           status: 'open' as const,
-          evidence_media_ids: photoPaths,
+          evidence_media_ids: photoMediaIds,
         }));
 
       if (issuesToSave.length > 0) {
