@@ -411,7 +411,7 @@ export default function InspectionSession() {
         throw new Error('Failed to update inspection record');
       }
 
-      // Update room score
+      // Update room score (non-blocking if permission is denied)
       const { error: roomUpdateError } = await supabase
         .from('rooms')
         .update({
@@ -424,7 +424,7 @@ export default function InspectionSession() {
 
       if (roomUpdateError) {
         console.error('Failed to update room:', roomUpdateError);
-        throw new Error('Failed to update room record');
+        // Do not block inspection completion if room update fails (e.g. RLS permissions)
       }
 
       toast.dismiss();
