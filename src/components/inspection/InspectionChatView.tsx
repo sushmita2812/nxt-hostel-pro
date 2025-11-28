@@ -424,10 +424,20 @@ export function InspectionChatView({
       toast.success('Report generated successfully!');
       
       navigate(`/inspector/inspection/${inspectionId}/report`);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error generating report:', error);
       toast.dismiss('report');
-      toast.error('Failed to generate report');
+
+      const status = error?.status;
+      const message = String(error?.message || '').toLowerCase();
+
+      if (status === 429 || message.includes('rate limit')) {
+        toast.error('AI rate limit reached. Please wait a minute and try again.');
+      } else if (status === 402 || message.includes('credit')) {
+        toast.error('AI credits are exhausted. Please top up usage in your workspace to generate reports.');
+      } else {
+        toast.error('Failed to generate report due to a technical error. Please try again.');
+      }
     } finally {
       setIsGeneratingReport(false);
     }

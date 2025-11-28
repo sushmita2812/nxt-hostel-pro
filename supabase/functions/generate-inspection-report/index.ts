@@ -168,8 +168,52 @@ Be thorough and include EVERY observation from the conversation. Score appropria
           { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-      
-      throw new Error(`AI API error: ${response.status}`);
+
+      // For other AI errors, fall back to a deterministic, issue-based report
+      console.warn('AI API error, falling back to issue-based report');
+
+      const criticalCount = issues?.filter((i: any) => i.severity === 'critical').length || 0;
+      const highCount = issues?.filter((i: any) => i.severity === 'high').length || 0;
+      const mediumCount = issues?.filter((i: any) => i.severity === 'medium').length || 0;
+      const lowCount = issues?.filter((i: any) => i.severity === 'low').length || 0;
+      const totalIssues = issues?.length || 0;
+
+      const baseScore = 100;
+      const deductions = (criticalCount * 25) + (highCount * 15) + (mediumCount * 8) + (lowCount * 3);
+      const overallScore = Math.max(0, baseScore - deductions);
+
+      const fallbackReport = {
+        summary: {
+          overallScore,
+          status: overallScore >= 90 ? 'Pass' : overallScore >= 70 ? 'Needs Attention' : 'Fail',
+          totalIssues,
+          criticalIssues: criticalCount,
+          highIssues: highCount,
+          mediumIssues: mediumCount,
+          lowIssues: lowCount
+        },
+        executiveSummary: `This inspection of Room ${roomInfo?.roomNumber} at ${roomInfo?.university} identified ${totalIssues} issues requiring attention. ${criticalCount > 0 ? `There are ${criticalCount} critical issues that need immediate attention. ` : ''}The room ${overallScore >= 70 ? 'is generally in acceptable condition but requires maintenance.' : 'requires significant repairs before it can be occupied.'}`,
+        detailedFindings: issues?.map((issue: any) => ({
+          category: issue.category,
+          item: issue.title,
+          status: 'Fail',
+          issue: issue.description,
+          severity: issue.severity,
+          recommendation: `Address the ${issue.severity} priority ${issue.category.toLowerCase()} issue: ${issue.title}`
+        })) || [],
+        recommendations: issues?.filter((i: any) => i.severity === 'critical' || i.severity === 'high').map((issue: any) => ({
+          priority: issue.severity === 'critical' ? 'Immediate' : 'Short-term',
+          action: `Fix ${issue.title}: ${issue.description}`,
+          timeframe: issue.severity === 'critical' ? 'Within 24 hours' : 'Within 1 week'
+        })) || [],
+        conclusion: `Room ${roomInfo?.roomNumber} received an overall score of ${overallScore}%. ${totalIssues > 0 ? `${totalIssues} issues were identified during the inspection.` : 'No significant issues were found.'} ${overallScore < 70 ? 'The room is not ready for occupancy until critical issues are resolved.' : 'The room is generally fit for occupancy with noted maintenance items.'}`,
+        rawResponse: `AI gateway error ${response.status}: ${errorText}`
+      };
+
+      return new Response(
+        JSON.stringify({ report: fallbackReport }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const result = await response.json();
