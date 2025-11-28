@@ -196,13 +196,11 @@ function generateComprehensiveChecklist(config: any) {
     checklist.bathroom_fixtures.geyser = { expected: 1, priority: 'medium' };
   }
 
-  // Girls hostel security
+  // Girls hostel security (door chain and peephole removed - not required)
   if (hostelType === 'girls') {
     checklist.security_items = {
       heavy_duty_lock: { expected: 1, critical: true },
       window_locks: { expected: 2, priority: 'high' },
-      safety_chain: { expected: 1, priority: 'high' },
-      peephole: { expected: 1, priority: 'medium' },
     };
   }
 
@@ -250,7 +248,7 @@ ${JSON.stringify(checklist, null, 2)}
   - Study Chairs: ${sharingCount} (1 per student) - CRITICAL
   - Wardrobes: ${sharingCount} (1 per student) - CRITICAL
   - Mattresses: ${sharingCount} (1 per student) - CRITICAL
-  ${hasAc ? `- AC Unit: 1 - HIGH priority` : `- Ceiling Fan: 1 - CRITICAL (only cooling)`}
+  ${hasAc ? `- AC Unit: 1 - HIGH priority (must check if working)` : `- Ceiling Fan: 1 - CRITICAL (only cooling for non-AC room)`}
   - Lights: ${sharingCount >= 3 ? 3 : 2}
   - Power Sockets: ${sharingCount * 2} minimum (2 per student) - CRITICAL
 - Toilet: 1 - CRITICAL
@@ -260,11 +258,11 @@ ${JSON.stringify(checklist, null, 2)}
 - Bathroom Door: 1 with lock - HIGH
 - Main Door: 1 with lock - CRITICAL
 - Windows: 2 - HIGH
-${hostelType === 'girls' ? '- Heavy Duty Lock: 1 - CRITICAL\n- Window Locks: 2 - HIGH\n- Safety Chain: 1 - HIGH' : ''}
+${hostelType === 'girls' ? '- Heavy Duty Lock: 1 - CRITICAL\n- Window Locks: 2 - HIGH' : ''}
 
 SEVERITY:
-- CRITICAL: Missing beds/tables/chairs/wardrobes, wobbling fan (non-AC), exposed wiring, broken glass, non-functional toilet, structural cracks${hostelType === 'girls' ? ', missing security items' : ''}
-- HIGH: AC not working (AC room), insufficient sockets, non-functional fixtures, weak door lock, water seepage
+- CRITICAL: Missing beds/tables/chairs/wardrobes, ${hasAc ? 'AC not working or missing' : 'wobbling fan (non-AC)'}, exposed wiring, broken glass, non-functional toilet, structural cracks${hostelType === 'girls' ? ', missing security items' : ''}
+- HIGH: ${hasAc ? 'AC cooling issues' : 'Fan not working properly'}, insufficient sockets, non-functional fixtures, weak door lock, water seepage
 - MEDIUM: Stained mattress (usable), wobbly furniture (functional), cracked mirror, minor cracks, cleanliness 50-69%
 - LOW: Minor cosmetic damage, cleanliness 70-85%
 
@@ -288,7 +286,7 @@ JSON format:
     "bathroom_door": {"count": X, "lock_working": true/false, "issues": []},
     "main_door": {"count": X, "lock_strong": true/false, "issues": []},
     "windows": {"count": X, "glass_intact": true/false, "issues": []}
-    ${hostelType === 'girls' ? ',"heavy_duty_lock": {"count": X, "issues": []}, "window_locks": {"count": X, "issues": []}, "safety_chain": {"count": X, "issues": []}' : ''}
+    ${hostelType === 'girls' ? ',"heavy_duty_lock": {"count": X, "issues": []}, "window_locks": {"count": X, "issues": []}' : ''}
   },
   "discrepancies": [
     {
