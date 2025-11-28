@@ -120,14 +120,27 @@ export default function InspectionSession() {
         const roomData = data.rooms as any;
         const aiData = (data.ai_analysis as any) || {};
         const hostelType = aiData.hostelType || location.state?.hostelType || 'boys';
+
+        // Always trust the inspector's configuration stored in ai_analysis first,
+        // and only fall back to the room master data when needed.
+        const capacity =
+          typeof aiData.sharing === 'number' && aiData.sharing > 0
+            ? aiData.sharing
+            : roomData.capacity;
+
+        const hasAc =
+          typeof aiData.hasAc === 'boolean'
+            ? aiData.hasAc
+            : roomData.has_ac;
         
         setRoomConfig({
+          // Keep enum-based room type for display text
           sharing: roomData.room_type,
-          hasAc: roomData.has_ac,
-          hostelType: hostelType,
+          hasAc,
+          hostelType,
           roomNumber: roomData.room_number,
           floor: roomData.floor,
-          capacity: roomData.capacity,
+          capacity,
           universityName: roomData.universities?.name,
           universityLocation: roomData.universities?.location
         });

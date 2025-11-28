@@ -133,7 +133,7 @@ export default function NewInspection() {
         if (roomUpdateError) throw roomUpdateError;
       }
 
-      // Create inspection with total rooms target
+      // Create inspection with total rooms target and exact room configuration for this inspection
       const { data: inspection, error: inspError } = await supabase
         .from('inspections')
         .insert({
@@ -144,7 +144,10 @@ export default function NewInspection() {
           ai_analysis: {
             totalRoomsTarget: formData.totalRoomsToInspect,
             hostelType: formData.hostelType,
-            block: formData.block
+            block: formData.block,
+            // Persist the inspector's selected configuration so AI uses this, not any legacy room data
+            sharing: formData.sharing,
+            hasAc: formData.hasAC,
           }
         })
         .select()
