@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 interface ConfirmationScreenProps {
   analysis: any;
-  onConfirmAll: (confirmedIssues: any[], evidencePhotos: any[]) => void;
+  onConfirmAll: (confirmedIssuesWithEvidence: any[]) => void;
 }
 
 export default function ConfirmationScreen({ analysis, onConfirmAll }: ConfirmationScreenProps) {
@@ -77,32 +77,54 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
   };
 
   const handleSubmit = () => {
-    const confirmedIssues = [
-      ...(analysis.discrepancies || []).map((d: any, idx: number) => {
-        const confirmation = confirmations[idx];
-        const actualCount =
-          typeof confirmation === "number" ? confirmation : d.found;
+    const discrepancyCount = analysis.discrepancies?.length || 0;
 
-        const hasIssue =
-          typeof d.expected === "number"
-            ? actualCount < d.expected
-            : actualCount < d.found;
+    const discrepancyIssues = (analysis.discrepancies || []).map((d: any, idx: number) => {
+      const confirmationValue = confirmations[idx];
+      const actualCount =
+        typeof confirmationValue === "number"
+          ? confirmationValue
+          : typeof d.found === "number"
+          ? d.found
+          : 0;
 
-        return {
-          ...d,
-          confirmed: hasIssue,
-          actualCount,
-        };
-      }),
-      ...(analysis.condition_issues || []).map((i: any, idx: number) => ({
-        ...i,
-        confirmed: true,
-        evidence: evidencePhotos[analysis.discrepancies.length + idx] || [],
-      })),
-    ];
+      const expected =
+        typeof d.expected === "number"
+          ? d.expected
+          : typeof d.found === "number"
+          ? d.found
+          : 0;
 
-    const allPhotos = Object.values(evidencePhotos).flat();
-    onConfirmAll(confirmedIssues, allPhotos);
+      let confirmed = false;
+
+      if (confirmationValue === true) {
+        // Inspector agrees with AI that this is an issue
+        confirmed = true;
+      } else if (confirmationValue === false) {
+        // Inspector says AI is wrong: only keep issue if actual count is LOWER than expected
+        confirmed = actualCount < expected;
+      } else {
+        // No explicit YES/NO, fall back to count comparison
+        confirmed = actualCount < expected;
+      }
+
+      return {
+        ...d,
+        confirmed,
+        actualCount,
+        expected,
+        evidence: evidencePhotos[idx] || [],
+      };
+    });
+
+    const conditionIssues = (analysis.condition_issues || []).map((i: any, idx: number) => ({
+      ...i,
+      confirmed: true,
+      evidence: evidencePhotos[discrepancyCount + idx] || [],
+    }));
+
+    const confirmedIssuesWithEvidence = [...discrepancyIssues, ...conditionIssues];
+    onConfirmAll(confirmedIssuesWithEvidence);
   };
 
   return (
