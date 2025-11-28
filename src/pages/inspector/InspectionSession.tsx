@@ -248,7 +248,7 @@ export default function InspectionSession() {
     }
   };
 
-  const handleConfirmAll = async (confirmedIssues: any[], evidencePhotos: File[]) => {
+  const handleConfirmAll = async (confirmedIssues: any[]) => {
     try {
       // Basic validation before starting any uploads or database writes
       if (!inspectionId) {
@@ -278,11 +278,32 @@ export default function InspectionSession() {
         return;
       }
 
+      const confirmedIssuesList = (confirmedIssues || []).filter((i) => i.confirmed);
+
+      // Flatten evidence so we can upload once but still know which media belongs to which issue
+      const allEvidenceFiles: File[] = [];
+      const issueEvidenceIndexMap: number[][] = [];
+
+      confirmedIssuesList.forEach((issue, issueIdx) => {
+        const files = (issue.evidence || []) as File[];
+        const indices: number[] = [];
+
+        files.forEach((file) => {
+          const index = allEvidenceFiles.length;
+          allEvidenceFiles.push(file);
+          indices.push(index);
+        });
+
+        issueEvidenceIndexMap[issueIdx] = indices;
+      });
+
       console.log("Starting inspection save", {
         inspectionId,
-        confirmedIssuesCount: confirmedIssues?.length ?? 0,
-        evidencePhotosCount: evidencePhotos?.length ?? 0,
+        confirmedIssuesCount: confirmedIssuesList.length,
+        evidenceFilesCount: allEvidenceFiles.length,
       });
+
+      const evidencePhotos = allEvidenceFiles;
 
       toast.dismiss();
       toast.loading("Generating report...");
@@ -290,36 +311,36 @@ export default function InspectionSession() {
       // Upload video to storage
       const videoPath = `${inspectionId}/room_video_${Date.now()}.webm`;
       const { error: videoError } = await supabase.storage
-        .from('inspection-media')
+        .from("inspection-media")
         .upload(videoPath, recordedVideo.blob);
 
       if (videoError) {
-        console.error('Video upload failed:', { videoPath, error: videoError });
-        throw new Error('Failed to upload inspection video. Please check your connection and try again.');
+        console.error("Video upload failed:", { videoPath, error: videoError });
+        throw new Error("Failed to upload inspection video. Please check your connection and try again.");
       }
 
       // Upload evidence photos/videos and keep storage paths
       const photoPaths = await Promise.all(
         evidencePhotos.map(async (photo, idx) => {
-          const isVideo = photo.type.startsWith('video/');
-          const defaultExt = isVideo ? 'webm' : 'jpg';
-          const nameExt = photo.name?.split('.').pop();
+          const isVideo = photo.type.startsWith("video/");
+          const defaultExt = isVideo ? "webm" : "jpg";
+          const nameExt = photo.name?.split(".").pop();
           const ext = (nameExt || defaultExt).toLowerCase();
           const safeExt = ext.length <= 5 ? ext : defaultExt;
           const photoPath = `${inspectionId}/evidence_${idx}_${Date.now()}.${safeExt}`;
 
           const { error } = await supabase.storage
-            .from('inspection-media')
+            .from("inspection-media")
             .upload(photoPath, photo);
 
           if (error) {
-            console.error('Evidence media upload failed:', {
+            console.error("Evidence media upload failed:", {
               index: idx,
               name: photo.name,
               path: photoPath,
               error,
             });
-            throw new Error('Failed to upload one of the evidence files. Please try again.');
+            throw new Error("Failed to upload one of the evidence files. Please try again.");
           }
           return photoPath;
         })
@@ -327,78 +348,93 @@ export default function InspectionSession() {
 
       // Save to inspection_media table with correct media types and paths
       const { data: mediaRecords, error: mediaInsertError } = await supabase
-        .from('inspection_media')
+        .from("inspection_media")
         .insert([
           {
             inspection_id: inspectionId!,
-            media_type: 'video',
+            media_type: "video",
             storage_path: videoPath,
-            file_name: 'room_video.webm',
+            file_name: "room_video.webm",
             file_size: recordedVideo.blob.size,
           },
           ...photoPaths.map((path, idx) => {
-            const isVideo = evidencePhotos[idx].type.startsWith('video/');
-            const defaultExt = isVideo ? 'webm' : 'jpg';
-            const nameExt = evidencePhotos[idx].name?.split('.').pop();
+            const isVideo = evidencePhotos[idx].type.startsWith("video/");
+            const defaultExt = isVideo ? "webm" : "jpg";
+            const nameExt = evidencePhotos[idx].name?.split(".").pop();
             const ext = (nameExt || defaultExt).toLowerCase();
             const safeExt = ext.length <= 5 ? ext : defaultExt;
 
             return {
               inspection_id: inspectionId!,
-              media_type: isVideo ? 'video' : 'photo',
+              media_type: isVideo ? "video" : "photo",
               storage_path: path,
               file_name: evidencePhotos[idx].name || `evidence_${idx}.${safeExt}`,
               file_size: evidencePhotos[idx].size,
             };
           }),
         ])
-        .select('id, media_type');
+        .select("id, media_type");
 
       if (mediaInsertError) {
-        console.error('Failed to insert inspection_media records:', mediaInsertError);
-        throw new Error('Failed to save media details. Please try again.');
+        console.error("Failed to insert inspection_media records:", mediaInsertError);
+        throw new Error("Failed to save media details. Please try again.");
       }
 
       if (!mediaRecords || !Array.isArray(mediaRecords)) {
-        console.error('Media insert returned no records:', mediaRecords);
-        throw new Error('Failed to retrieve saved media details.');
+        console.error("Media insert returned no records:", mediaRecords);
+        throw new Error("Failed to retrieve saved media details.");
       }
 
-      const photoMediaIds = mediaRecords
-        .filter((m) => m.media_type === 'photo')
-        .map((m) => m.id);
+      // First record is the room video; the rest are evidence files in the same order as we uploaded
+      const evidenceMediaRecords = mediaRecords.slice(1);
+      const evidenceMediaIdsByIndex = evidenceMediaRecords.map((m) => m.id);
 
-      // Save issues to database, including reasoning and linking all evidence paths
-      const issuesToSave = confirmedIssues
-        .filter(i => i.confirmed)
-        .map(issue => ({
+      // Save issues to database, including reasoning and linking evidence per issue
+      const issuesToSave = confirmedIssuesList.map((issue, issueIdx) => {
+        const evidenceIndexes = issueEvidenceIndexMap[issueIdx] || [];
+        const evidenceIds = evidenceIndexes
+          .map((idx) => evidenceMediaIdsByIndex[idx])
+          .filter(Boolean);
+
+        return {
           inspection_id: inspectionId!,
           room_id: inspection.room_id,
           title: issue.item || issue.issue,
           description: [
             issue.student_impact || issue.issue,
             issue.reasoning ? `Reason: ${issue.reasoning}` : null,
-          ].filter(Boolean).join(' '),
+          ]
+            .filter(Boolean)
+            .join(" "),
           severity: issue.severity,
-          category: 'video_inspection',
-          status: 'open' as const,
-          evidence_media_ids: photoMediaIds,
-        }));
+          category: "video_inspection",
+          status: "open" as const,
+          evidence_media_ids: evidenceIds,
+        };
+      });
 
       if (issuesToSave.length > 0) {
-        const { error: issuesError } = await supabase.from('issues').insert(issuesToSave);
+        const { error: issuesError } = await supabase.from("issues").insert(issuesToSave);
         if (issuesError) {
-          console.error('Failed to save issues:', issuesError, { issuesCount: issuesToSave.length });
-          throw new Error('Failed to save detected issues. Please try again.');
+          console.error("Failed to save issues:", issuesError, { issuesCount: issuesToSave.length });
+          throw new Error("Failed to save detected issues. Please try again.");
         }
       }
 
       // Generate detailed AI report using Lovable AI
       let reportData: any = null;
-      
+
+      const sharingCount =
+        roomConfig.numericSharing || roomConfig.capacity || inspection.rooms?.capacity;
+      const acLabel = roomConfig.hasAc ? "ac" : "non ac";
+      const roomTypeHuman =
+        sharingCount && typeof sharingCount === "number"
+          ? `${sharingCount} sharing ${acLabel}`
+          : inspection.rooms?.room_type?.replace(/_/g, " ") || "Unknown";
+
       const roomInfoForReport = {
         roomNumber: roomConfig.roomNumber,
-        roomType: inspection.rooms?.room_type?.replace(/_/g, ' ') || String(roomConfig.sharing).replace(/_/g, ' '),
+        roomType: roomTypeHuman,
         university: roomConfig.universityName,
         universityLocation: roomConfig.universityLocation,
         hostelType: roomConfig.hostelType,
@@ -406,24 +442,24 @@ export default function InspectionSession() {
         floor: roomConfig.floor,
       };
 
-      const issuesForReport = confirmedIssues
-        .filter(i => i.confirmed)
-        .map(issue => ({
-          title: issue.item || issue.issue,
-          description: [
-            issue.student_impact || issue.issue,
-            issue.reasoning ? `Reason: ${issue.reasoning}` : null,
-          ].filter(Boolean).join(' '),
-          severity: issue.severity,
-          category: 'Furniture & Equipment'
-        }));
+      const issuesForReport = confirmedIssuesList.map((issue) => ({
+        title: issue.item || issue.issue,
+        description: [
+          issue.student_impact || issue.issue,
+          issue.reasoning ? `Reason: ${issue.reasoning}` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        severity: issue.severity,
+        category: "Furniture & Equipment",
+      }));
 
       const mediaFilesForReport = [
-        { type: 'video', path: videoPath, name: 'room_video.webm' },
+        { type: "video", path: videoPath, name: "room_video.webm" },
         ...photoPaths.map((path, idx) => {
-          const isVideo = evidencePhotos[idx].type.startsWith('video/');
+          const isVideo = evidencePhotos[idx].type.startsWith("video/");
           return {
-            type: isVideo ? 'video' : 'image',
+            type: isVideo ? "video" : "image",
             path,
             name: evidencePhotos[idx].name || `evidence_${idx}.jpg`,
           };
@@ -431,48 +467,53 @@ export default function InspectionSession() {
       ];
 
       try {
-        console.log('Calling generate-inspection-report...');
-        const { data: reportResponse, error: reportError } = await supabase.functions.invoke('generate-inspection-report', {
-          body: {
-            chatHistory: [],
-            roomInfo: roomInfoForReport,
-            issues: issuesForReport,
-            mediaFiles: mediaFilesForReport,
-          },
-        });
+        console.log("Calling generate-inspection-report...");
+        const { data: reportResponse, error: reportError } = await supabase.functions.invoke(
+          "generate-inspection-report",
+          {
+            body: {
+              chatHistory: [],
+              roomInfo: roomInfoForReport,
+              issues: issuesForReport,
+              mediaFiles: mediaFilesForReport,
+            },
+          }
+        );
 
         if (reportError) {
-          console.error('Report generation failed:', reportError);
+          console.error("Report generation failed:", reportError);
           const status = (reportError as any)?.status;
 
           if (status === 429) {
-            toast.warning('AI rate limit reached. Saving inspection without detailed AI report.');
+            toast.warning("AI rate limit reached. Saving inspection without detailed AI report.");
           } else if (status === 402) {
-            toast.warning('AI credits exhausted. Saving inspection without detailed AI report.');
+            toast.warning("AI credits exhausted. Saving inspection without detailed AI report.");
           } else {
-            toast.warning('AI report could not be generated. Saving inspection with basic details.');
+            toast.warning("AI report could not be generated. Saving inspection with basic details.");
           }
         } else if (reportResponse?.error) {
-          console.error('Report generation error response:', reportResponse.error);
+          console.error("Report generation error response:", reportResponse.error);
           const errorText = String(reportResponse.error).toLowerCase();
 
-          if (errorText.includes('rate limit')) {
-            toast.warning('AI rate limit reached. Saving inspection without detailed AI report.');
-          } else if (errorText.includes('credit')) {
-            toast.warning('AI credits exhausted. Saving inspection without detailed AI report.');
+          if (errorText.includes("rate limit")) {
+            toast.warning("AI rate limit reached. Saving inspection without detailed AI report.");
+          } else if (errorText.includes("credit")) {
+            toast.warning("AI credits exhausted. Saving inspection without detailed AI report.");
           } else {
-            toast.warning('AI report returned an error. Saving inspection with basic details.');
+            toast.warning("AI report returned an error. Saving inspection with basic details.");
           }
         } else if (reportResponse?.report) {
           reportData = reportResponse.report;
-          console.log('Report generated successfully:', reportData);
+          console.log("Report generated successfully:", reportData);
         } else {
-          console.warn('Report generation returned no data');
-          toast.warning('AI report returned no data. Saving inspection with basic details.');
+          console.warn("Report generation returned no data");
+          toast.warning("AI report returned no data. Saving inspection with basic details.");
         }
       } catch (reportError) {
-        console.error('Error calling generate-inspection-report:', reportError);
-        toast.warning('AI report could not be generated due to a technical error. Saving inspection with basic details.');
+        console.error("Error calling generate-inspection-report:", reportError);
+        toast.warning(
+          "AI report could not be generated due to a technical error. Saving inspection with basic details."
+        );
         // Do not throw here; continue saving inspection with available data
       }
 
@@ -481,9 +522,12 @@ export default function InspectionSession() {
         video_url: videoPath,
         hostelType: roomConfig.hostelType,
         block: (inspection.ai_analysis as any)?.block,
+        roomType: roomTypeHuman,
+        sharing: sharingCount,
+        hasAc: roomConfig.hasAc,
         video_analysis: {
           analysis: aiAnalysis.analysis,
-          confirmed_issues: confirmedIssues,
+          confirmed_issues: confirmedIssuesList,
           quality_score: aiAnalysis.qualityScore,
           evidence_paths: photoPaths,
         },

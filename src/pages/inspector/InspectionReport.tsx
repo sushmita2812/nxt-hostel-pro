@@ -178,6 +178,9 @@ export default function InspectionReport() {
   // Get media from chat history
   const chatMedia = chatHistory.filter(m => m.mediaUrl);
 
+  const displayRoomType = (aiAnalysis as any)?.roomType ||
+    inspection.rooms?.room_type?.replace(/_/g, ' ');
+
   const getSeverityBadge = (severity: string) => {
     const colors: Record<string, string> = {
       critical: 'bg-red-100 text-red-800 border-red-300',
