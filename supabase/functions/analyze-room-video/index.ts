@@ -137,13 +137,20 @@ serve(async (req) => {
 });
 
 function generateComprehensiveChecklist(config: any) {
-  const { capacity, hasAc, hostelType, sharing } = config;
+  const { capacity, hasAc, hostelType, sharing, numericSharing } = config;
 
-  // Derive sharing count robustly:
-  // 1) Use numeric capacity when available
-  // 2) Otherwise, try to parse the leading number from room_type string like "2_sharing_ac"
-  // 3) Fallback to 2 if nothing else works
-  let sharingCount = typeof capacity === 'number' && capacity > 0 ? capacity : 0;
+  // Derive sharing count robustly, always prioritizing inspector-selected config:
+  // 1) Use explicit numericSharing when provided (from inspector configuration)
+  // 2) Fall back to numeric capacity
+  // 3) Otherwise, try to parse the leading number from room_type string like "2_sharing_ac"
+  // 4) Fallback to 2 if nothing else works
+  let sharingCount =
+    typeof numericSharing === 'number' && numericSharing > 0
+      ? numericSharing
+      : typeof capacity === 'number' && capacity > 0
+        ? capacity
+        : 0;
+
   if (!sharingCount && typeof sharing === 'string') {
     const match = sharing.match(/^(\d+)/);
     if (match) {
@@ -153,6 +160,7 @@ function generateComprehensiveChecklist(config: any) {
       }
     }
   }
+
   if (!sharingCount) {
     sharingCount = 2;
   }
@@ -187,7 +195,8 @@ function generateComprehensiveChecklist(config: any) {
     },
     doors_windows: {
       main_door: { expected: 1, critical: true, check_lock: true },
-      windows: { expected: 2, priority: 'high', check_glass: true },
+      // Only one window is required regardless of sharing count
+      windows: { expected: 1, priority: 'high', check_glass: true },
     },
   };
 
@@ -200,7 +209,8 @@ function generateComprehensiveChecklist(config: any) {
   if (hostelType === 'girls') {
     checklist.security_items = {
       heavy_duty_lock: { expected: 1, critical: true },
-      window_locks: { expected: 2, priority: 'high' },
+      // Single window lock is sufficient since only one window is required
+      window_locks: { expected: 1, priority: 'high' },
     };
   }
 
@@ -208,9 +218,15 @@ function generateComprehensiveChecklist(config: any) {
 }
 
 function buildComprehensivePrompt(config: any, checklist: any) {
-  const { capacity, hasAc, hostelType, sharing } = config;
+  const { capacity, hasAc, hostelType, sharing, numericSharing } = config;
 
-  let sharingCount = typeof capacity === 'number' && capacity > 0 ? capacity : 0;
+  let sharingCount =
+    typeof numericSharing === 'number' && numericSharing > 0
+      ? numericSharing
+      : typeof capacity === 'number' && capacity > 0
+        ? capacity
+        : 0;
+
   if (!sharingCount && typeof sharing === 'string') {
     const match = sharing.match(/^(\d+)/);
     if (match) {
@@ -257,8 +273,8 @@ ${JSON.stringify(checklist, null, 2)}
 - Mirror: 1 - MEDIUM
 - Bathroom Door: 1 with lock - HIGH
 - Main Door: 1 with lock - CRITICAL
-- Windows: 2 - HIGH
-${hostelType === 'girls' ? '- Heavy Duty Lock: 1 - CRITICAL\n- Window Locks: 2 - HIGH' : ''}
+- Windows: 1 - HIGH
+${hostelType === 'girls' ? '- Heavy Duty Lock: 1 - CRITICAL\n- Window Locks: 1 - HIGH' : ''}
 
 SEVERITY:
 - CRITICAL: Missing beds/tables/chairs/wardrobes, ${hasAc ? 'AC not working or missing' : 'wobbling fan (non-AC)'}, exposed wiring, broken glass, non-functional toilet, structural cracks${hostelType === 'girls' ? ', missing security items' : ''}

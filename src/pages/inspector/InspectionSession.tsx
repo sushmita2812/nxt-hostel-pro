@@ -141,6 +141,8 @@ export default function InspectionSession() {
           roomNumber: roomData.room_number,
           floor: roomData.floor,
           capacity,
+          // Explicit numeric sharing count used by AI checklist
+          numericSharing: capacity,
           universityName: roomData.universities?.name,
           universityLocation: roomData.universities?.location
         });
