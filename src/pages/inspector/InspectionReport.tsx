@@ -199,7 +199,8 @@ export default function InspectionReport() {
       plumbing: '🚿',
       furniture: '🛏️',
       bathroom: '🚽',
-      safety: '🔥'
+      safety: '🔥',
+      cleanliness: '🧹'
     };
     return icons[category.toLowerCase()] || '📋';
   };

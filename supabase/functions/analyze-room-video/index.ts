@@ -236,6 +236,10 @@ CRITICAL INSTRUCTIONS (follow ALL of these strictly):
 - Do NOT round counts up to the expected number from the checklist. Use the exact number of distinct objects you can see, even if it is lower.
 - When the same object appears in multiple frames, count it only once.
 - For EVERY key in the checklist, you MUST output a matching entry in "items_found". If you cannot see it, set count = 0 and condition = "missing".
+- In addition to presence/absence, carefully inspect overall ROOM CONDITION and CLEANLINESS: walls and paint, ceiling, floor, doors, windows, furniture, bathroom tiles and fixtures, and visible balcony/entrance areas.
+- Explicitly check PLUMBING: toilet flush, all taps, shower, washbasin, drainage and geyser (if present). Mark non-working or leaking fixtures as condition issues with category "plumbing" and appropriate severity.
+- Explicitly check ELECTRICAL fixtures: lights, switches, sockets, fan and AC (if present). Mark anything not working, unsafe, noisy, flickering or exposed as condition issues and/or safety_hazards.
+- Base the cleanliness_assessment.score on how clean the bedroom and bathroom look overall (0 = extremely dirty, 100 = spotless) and explain your reasoning in observations.
 
 CHECKLIST:
 ${JSON.stringify(checklist, null, 2)}
@@ -372,7 +376,7 @@ function enforceChecklistRules(analysis: any, checklist: any, config: any) {
           confirmation_question: `Please confirm the actual count of ${itemKey.replace(
             /_/g,
             ' '
-          )} in the room and upload photo evidence.`,
+          )} in the room.`,
         });
 
         existingDiscrepancies.add(key);
