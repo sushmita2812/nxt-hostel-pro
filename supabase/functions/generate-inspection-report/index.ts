@@ -30,12 +30,17 @@ serve(async (req) => {
     ).join('\n\n') || 'No conversation recorded';
 
     const issuesSummary = issues?.map((issue: any, idx: number) => `
-Issue ${idx + 1}:
-- Title: ${issue.title}
+Issue ${idx + 1}: ${issue.title}
 - Description: ${issue.description}
-- Severity: ${issue.severity}
+- Severity Level: ${issue.severity.toUpperCase()}
+- Why this severity: ${
+  issue.severity === 'critical' ? 'This issue prevents the room from being occupied and poses safety risks or violates basic living standards.' :
+  issue.severity === 'high' ? 'This issue significantly impacts student comfort and must be resolved before occupancy.' :
+  issue.severity === 'medium' ? 'This issue affects comfort and should be addressed soon but does not block occupancy.' :
+  'This is a minor issue that can be addressed during regular maintenance.'
+}
 - Category: ${issue.category}
-`).join('\n') || 'No issues detected';
+`).join('\n') || 'All checklist items verified - no issues detected';
 
     const prompt = `You are an expert hostel/dormitory inspection report generator. Generate a comprehensive, professional inspection report based on the complete inspection conversation and findings.
 
@@ -60,6 +65,21 @@ ${mediaFiles?.length || 0} photos/videos were captured during this inspection
 ${mediaFiles?.map((m: any, i: number) => `- ${i + 1}. ${m.type}: ${m.name || 'captured media'}`).join('\n') || ''}
 
 IMPORTANT: Analyze the ENTIRE conversation above thoroughly. Extract ALL issues, observations, and findings mentioned by the inspector, even if they weren't formally logged as issues. The conversation contains the ground truth of what was observed.
+
+CRITICAL: Your summary counts MUST match the actual issues provided:
+- totalIssues: ${issues?.length || 0}
+- criticalIssues: ${issues?.filter((i: any) => i.severity === 'critical').length || 0}
+- highIssues: ${issues?.filter((i: any) => i.severity === 'high').length || 0}
+- mediumIssues: ${issues?.filter((i: any) => i.severity === 'medium').length || 0}
+- lowIssues: ${issues?.filter((i: any) => i.severity === 'low').length || 0}
+
+Calculate overallScore based on these issues:
+- Start with 100 points
+- Subtract 25 points per critical issue
+- Subtract 15 points per high issue  
+- Subtract 8 points per medium issue
+- Subtract 3 points per low issue
+- Minimum score is 0
 
 Generate a detailed inspection report in this EXACT JSON format:
 {

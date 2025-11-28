@@ -107,34 +107,18 @@ export default function InspectionReport() {
 
       if (inspError) throw inspError;
 
-      // For video inspections, get video and photos from ai_analysis
-      const aiAnalysis = inspData?.ai_analysis as any;
-      if (aiAnalysis?.video_url) {
-        const videoUrl = supabase.storage.from('inspection-media').getPublicUrl(aiAnalysis.video_url).data.publicUrl;
-        
-        const videoMedia = [{
-          id: 'video',
-          media_type: 'video',
-          storage_path: videoUrl,
-          uploaded_at: inspData.created_at
-        }];
+      setInspection(inspData);
 
-        setMedia(videoMedia);
-      } else {
-        // Original chat-based inspection media
-        const { data: mediaData } = await supabase
-          .from('inspection_media')
-          .select('*')
-          .eq('inspection_id', inspectionId)
-          .order('uploaded_at', { ascending: true });
-        
-        if (mediaData) setMedia(mediaData);
+      // Fetch all media from inspection_media table
+      const { data: mediaData, error: mediaError } = await supabase
+        .from('inspection_media')
+        .select('*')
+        .eq('inspection_id', inspectionId)
+        .order('uploaded_at', { ascending: true });
+
+      if (!mediaError && mediaData) {
+        setMedia(mediaData);
       }
-
-      setInspection(inspData);
-
-      if (inspError) throw inspError;
-      setInspection(inspData);
 
       // Fetch issues
       const { data: issuesData, error: issuesError } = await supabase
@@ -146,15 +130,6 @@ export default function InspectionReport() {
       if (issuesError) throw issuesError;
       setIssues(issuesData || []);
 
-      // Fetch media
-      const { data: mediaData, error: mediaError } = await supabase
-        .from('inspection_media')
-        .select('*')
-        .eq('inspection_id', inspectionId);
-
-      if (!mediaError) {
-        setMedia(mediaData || []);
-      }
     } catch (error) {
       console.error('Error fetching report:', error);
       toast.error('Failed to load inspection report');
@@ -433,7 +408,19 @@ export default function InspectionReport() {
                           <Badge variant="outline">{issue.category}</Badge>
                         </div>
                         <h4 className="font-semibold text-foreground">{issue.title}</h4>
-                        <p className="text-sm text-muted-foreground mt-1">{issue.description}</p>
+                         <p className="text-sm text-muted-foreground mt-1">{issue.description}</p>
+                        
+                        {/* Severity Reason Explanation */}
+                        <div className="mt-2 p-2 bg-background/50 rounded text-xs text-muted-foreground">
+                          <strong>Why {issue.severity}:</strong>{' '}
+                          {issue.severity === 'critical' 
+                            ? 'Prevents room occupancy and poses safety risks or violates basic living standards.'
+                            : issue.severity === 'high'
+                            ? 'Significantly impacts student comfort and must be resolved before occupancy.'
+                            : issue.severity === 'medium'
+                            ? 'Affects comfort and should be addressed soon but does not block occupancy.'
+                            : 'Minor issue that can be addressed during regular maintenance.'}
+                        </div>
                       </div>
                     </div>
                     
