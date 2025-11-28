@@ -103,6 +103,7 @@ Generate a detailed inspection report in this EXACT JSON format:
     "plumbing": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
     "furniture": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
     "bathroom": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "cleanliness": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<overall cleanliness of bedroom and bathroom>" },
     "safety": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" }
   },
   "detailedFindings": [
