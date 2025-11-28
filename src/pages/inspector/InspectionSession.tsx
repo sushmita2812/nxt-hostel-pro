@@ -364,20 +364,37 @@ export default function InspectionSession() {
 
         if (reportError) {
           console.error('Report generation failed:', reportError);
-          throw new Error(`Report generation failed: ${reportError.message}`);
-        }
-        
-        if (!reportResponse?.report) {
-          throw new Error('Report generation returned no data');
-        }
+          const status = (reportError as any)?.status;
 
-        reportData = reportResponse.report;
-        console.log('Report generated successfully:', reportData);
+          if (status === 429) {
+            toast.warning('AI rate limit reached. Saving inspection without detailed AI report.');
+          } else if (status === 402) {
+            toast.warning('AI credits exhausted. Saving inspection without detailed AI report.');
+          } else {
+            toast.warning('AI report could not be generated. Saving inspection with basic details.');
+          }
+        } else if (reportResponse?.error) {
+          console.error('Report generation error response:', reportResponse.error);
+          const errorText = String(reportResponse.error).toLowerCase();
+
+          if (errorText.includes('rate limit')) {
+            toast.warning('AI rate limit reached. Saving inspection without detailed AI report.');
+          } else if (errorText.includes('credit')) {
+            toast.warning('AI credits exhausted. Saving inspection without detailed AI report.');
+          } else {
+            toast.warning('AI report returned an error. Saving inspection with basic details.');
+          }
+        } else if (reportResponse?.report) {
+          reportData = reportResponse.report;
+          console.log('Report generated successfully:', reportData);
+        } else {
+          console.warn('Report generation returned no data');
+          toast.warning('AI report returned no data. Saving inspection with basic details.');
+        }
       } catch (reportError) {
         console.error('Error calling generate-inspection-report:', reportError);
-        toast.dismiss();
-        toast.error('Failed to generate report. Please try again.');
-        throw reportError;
+        toast.warning('AI report could not be generated due to a technical error. Saving inspection with basic details.');
+        // Do not throw here; continue saving inspection with available data
       }
 
       const mergedAnalysis = {
@@ -434,7 +451,8 @@ export default function InspectionSession() {
     } catch (error) {
       console.error("Error saving inspection:", error);
       toast.dismiss();
-      toast.error("Failed to save inspection");
+      const message = error instanceof Error ? error.message : 'Failed to save inspection';
+      toast.error(message);
     }
   };
 
