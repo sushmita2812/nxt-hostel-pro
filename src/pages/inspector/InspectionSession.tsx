@@ -314,96 +314,118 @@ export default function InspectionSession() {
         if (issuesError) throw issuesError;
       }
 
-      // Generate detailed AI report using Lovable AI (same as voice inspections)
+      // Generate detailed AI report using Lovable AI
       let reportData: any = null;
+      
+      const roomInfoForReport = {
+        roomNumber: roomConfig.roomNumber,
+        roomType: String(roomConfig.sharing).replace(/_/g, ' '),
+        university: roomConfig.universityName,
+        universityLocation: roomConfig.universityLocation,
+        hostelType: roomConfig.hostelType,
+        block: (inspection.ai_analysis as any)?.block,
+        floor: roomConfig.floor,
+      };
+
+      const issuesForReport = confirmedIssues
+        .filter(i => i.confirmed)
+        .map(issue => ({
+          title: issue.item || issue.issue,
+          description: [
+            issue.student_impact || issue.issue,
+            issue.reasoning ? `Reason: ${issue.reasoning}` : null,
+          ].filter(Boolean).join(' '),
+          severity: issue.severity,
+          category: 'Furniture & Equipment'
+        }));
+
+      const mediaFilesForReport = [
+        { type: 'video', path: videoPath, name: 'room_video.webm' },
+        ...photoPaths.map((path, idx) => {
+          const isVideo = evidencePhotos[idx].type.startsWith('video/');
+          return {
+            type: isVideo ? 'video' : 'image',
+            path,
+            name: evidencePhotos[idx].name || `evidence_${idx}.jpg`,
+          };
+        }),
+      ];
+
       try {
-        const roomInfoForReport = {
-          roomNumber: roomConfig.roomNumber,
-          roomType: String(roomConfig.sharing).replace(/_/g, ' '),
-          university: roomConfig.universityName,
-          universityLocation: roomConfig.universityLocation,
-          hostelType: roomConfig.hostelType,
-          block: (inspection.ai_analysis as any)?.block,
-          floor: roomConfig.floor,
-        };
-
-        const mediaFilesForReport = [
-          { type: 'video', path: videoPath, name: 'room_video.webm' },
-          ...photoPaths.map((path, idx) => {
-            const isVideo = evidencePhotos[idx].type.startsWith('video/');
-            const defaultExt = isVideo ? 'webm' : 'jpg';
-            const nameExt = evidencePhotos[idx].name?.split('.').pop();
-            const ext = (nameExt || defaultExt).toLowerCase();
-            const safeExt = ext.length <= 5 ? ext : defaultExt;
-
-            return {
-              type: isVideo ? 'video' : 'image',
-              path,
-              name: evidencePhotos[idx].name || `evidence_${idx}.${safeExt}`,
-            };
-          }),
-        ];
-
+        console.log('Calling generate-inspection-report...');
         const { data: reportResponse, error: reportError } = await supabase.functions.invoke('generate-inspection-report', {
           body: {
             chatHistory: [],
             roomInfo: roomInfoForReport,
-            issues: issuesToSave,
+            issues: issuesForReport,
             mediaFiles: mediaFilesForReport,
           },
         });
 
         if (reportError) {
-          console.error('Report generation error:', reportError);
-        } else {
-          reportData = reportResponse?.report;
+          console.error('Report generation failed:', reportError);
+          throw new Error(`Report generation failed: ${reportError.message}`);
         }
+        
+        if (!reportResponse?.report) {
+          throw new Error('Report generation returned no data');
+        }
+
+        reportData = reportResponse.report;
+        console.log('Report generated successfully:', reportData);
       } catch (reportError) {
         console.error('Error calling generate-inspection-report:', reportError);
+        toast.dismiss();
+        toast.error('Failed to generate report. Please try again.');
+        throw reportError;
       }
 
-      const existingAnalysis = (inspection.ai_analysis as any) || {};
-      const existingVideoAnalysis = (existingAnalysis as any).video_analysis || {};
-
       const mergedAnalysis = {
-        ...existingAnalysis,
         ...(reportData || {}),
         video_url: videoPath,
+        hostelType: roomConfig.hostelType,
+        block: (inspection.ai_analysis as any)?.block,
         video_analysis: {
-          ...existingVideoAnalysis,
           analysis: aiAnalysis.analysis,
           confirmed_issues: confirmedIssues,
           quality_score: aiAnalysis.qualityScore,
-          hostelType: roomConfig.hostelType,
           evidence_paths: photoPaths,
         },
       };
 
       // Update inspection with results
+      const finalScore = reportData?.summary?.overallScore ?? aiAnalysis.qualityScore;
+      
       const { error: inspectionUpdateError } = await supabase
         .from('inspections')
         .update({
           status: 'submitted',
-          overall_score: reportData?.summary?.overallScore ?? aiAnalysis.qualityScore,
+          overall_score: finalScore,
           ai_analysis: mergedAnalysis,
           submitted_at: new Date().toISOString()
         })
         .eq('id', inspectionId);
 
-      if (inspectionUpdateError) throw inspectionUpdateError;
+      if (inspectionUpdateError) {
+        console.error('Failed to update inspection:', inspectionUpdateError);
+        throw new Error('Failed to update inspection record');
+      }
 
       // Update room score
       const { error: roomUpdateError } = await supabase
         .from('rooms')
         .update({
-          latest_score: reportData?.summary?.overallScore ?? aiAnalysis.qualityScore,
-          current_status: aiAnalysis.qualityScore >= 90 ? 'ready' : 
-                         aiAnalysis.qualityScore >= 70 ? 'needs_minor_fixes' :
-                         aiAnalysis.qualityScore >= 50 ? 'needs_urgent_fixes' : 'blocked'
+          latest_score: finalScore,
+          current_status: finalScore >= 90 ? 'ready' : 
+                         finalScore >= 70 ? 'needs_minor_fixes' :
+                         finalScore >= 50 ? 'needs_urgent_fixes' : 'blocked'
         })
         .eq('id', inspection.room_id);
 
-      if (roomUpdateError) throw roomUpdateError;
+      if (roomUpdateError) {
+        console.error('Failed to update room:', roomUpdateError);
+        throw new Error('Failed to update room record');
+      }
 
       toast.dismiss();
       toast.success("Inspection completed!");
