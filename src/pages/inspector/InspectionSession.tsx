@@ -398,7 +398,7 @@ export default function InspectionSession() {
       
       const roomInfoForReport = {
         roomNumber: roomConfig.roomNumber,
-        roomType: String(roomConfig.sharing).replace(/_/g, ' '),
+        roomType: inspection.rooms?.room_type?.replace(/_/g, ' ') || String(roomConfig.sharing).replace(/_/g, ' '),
         university: roomConfig.universityName,
         universityLocation: roomConfig.universityLocation,
         hostelType: roomConfig.hostelType,

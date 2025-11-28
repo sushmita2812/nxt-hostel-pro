@@ -425,25 +425,31 @@ export default function InspectionReport() {
                       </div>
                     </div>
                     
-                    {/* Evidence Photos/Videos */}
+                    {/* Evidence Photos Only (No Videos) */}
                     {issue.evidence_media_ids && issue.evidence_media_ids.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
                           <Camera className="w-4 h-4" />
-                          Evidence ({issue.evidence_media_ids.length})
+                          Photo Evidence ({media.filter(m => issue.evidence_media_ids.includes(m.id) && m.media_type === 'photo').length})
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                          {issue.evidence_media_ids.map((path: string, mediaIdx: number) => (
-                             <div key={mediaIdx} className="relative aspect-square rounded-lg overflow-hidden border">
-                               <img
-                                 src={getMediaUrl(path)}
-                                 alt={`Evidence ${mediaIdx + 1}`}
-                                 className="w-full h-full object-cover"
-                                 loading="lazy"
-                               />
-                             </div>
-                           ))}
-                        </div>
+                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                           {media
+                             .filter(m => issue.evidence_media_ids.includes(m.id) && m.media_type === 'photo')
+                             .map((mediaItem, mediaIdx) => (
+                              <div key={mediaItem.id} className="relative aspect-square rounded-lg overflow-hidden border">
+                                <img
+                                  src={getMediaUrl(mediaItem.storage_path)}
+                                  alt={`Evidence ${mediaIdx + 1}`}
+                                  className="w-full h-full object-cover"
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    console.error('Failed to load image:', mediaItem.storage_path);
+                                    e.currentTarget.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23ddd" width="100" height="100"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999"%3ENo Image%3C/text%3E%3C/svg%3E';
+                                  }}
+                                />
+                              </div>
+                            ))}
+                         </div>
                       </div>
                     )}
                   </div>
@@ -497,54 +503,42 @@ export default function InspectionReport() {
           </Card>
         )}
 
-        {/* Photo Evidence */}
-        {(media.length > 0 || chatMedia.length > 0) && (
+        {/* Photo Evidence - Photos Only */}
+        {(media.filter(m => m.media_type === 'photo').length > 0 || chatMedia.filter(m => m.mediaType === 'image').length > 0) && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Camera className="w-5 h-5" />
-                Photo Evidence ({media.length + chatMedia.length})
+                Photo Evidence ({media.filter(m => m.media_type === 'photo').length + chatMedia.filter(m => m.mediaType === 'image').length})
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {media.map((item, idx) => (
+                {media.filter(m => m.media_type === 'photo').map((item, idx) => (
                   <div key={item.id || idx} className="relative group">
-                    {item.media_type === 'image' ? (
-                      <img
-                        src={getMediaUrl(item.storage_path)}
-                        alt={`Evidence ${idx + 1}`}
-                        className="w-full h-40 object-cover rounded-lg border"
-                      />
-                    ) : (
-                      <video
-                        src={getMediaUrl(item.storage_path)}
-                        className="w-full h-40 object-cover rounded-lg border"
-                        controls
-                      />
-                    )}
+                    <img
+                      src={getMediaUrl(item.storage_path)}
+                      alt={`Evidence ${idx + 1}`}
+                      className="w-full h-40 object-cover rounded-lg border"
+                      onError={(e) => {
+                        console.error('Failed to load image:', item.storage_path);
+                        e.currentTarget.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23ddd" width="100" height="100"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999"%3ENo Image%3C/text%3E%3C/svg%3E';
+                      }}
+                    />
                     <div className="absolute bottom-2 left-2 right-2">
-                      <Badge className="text-xs">{item.media_type}</Badge>
+                      <Badge className="text-xs">photo</Badge>
                     </div>
                   </div>
                 ))}
-                {chatMedia.map((msg, idx) => (
+                {chatMedia.filter(m => m.mediaType === 'image').map((msg, idx) => (
                   <div key={msg.id || idx} className="relative group">
-                    {msg.mediaType === 'image' ? (
-                      <img
-                        src={msg.mediaUrl}
-                        alt={`Chat Evidence ${idx + 1}`}
-                        className="w-full h-40 object-cover rounded-lg border"
-                      />
-                    ) : (
-                      <video
-                        src={msg.mediaUrl}
-                        className="w-full h-40 object-cover rounded-lg border"
-                        controls
-                      />
-                    )}
+                    <img
+                      src={msg.mediaUrl}
+                      alt={`Chat Evidence ${idx + 1}`}
+                      className="w-full h-40 object-cover rounded-lg border"
+                    />
                     <div className="absolute bottom-2 left-2 right-2">
-                      <Badge className="text-xs">{msg.mediaType}</Badge>
+                      <Badge className="text-xs">photo</Badge>
                     </div>
                   </div>
                 ))}
