@@ -64,7 +64,12 @@ MEDIA EVIDENCE CAPTURED:
 ${mediaFiles?.length || 0} photos/videos were captured during this inspection
 ${mediaFiles?.map((m: any, i: number) => `- ${i + 1}. ${m.type}: ${m.name || 'captured media'}`).join('\n') || ''}
 
-IMPORTANT: Analyze the ENTIRE conversation above thoroughly. Extract ALL issues, observations, and findings mentioned by the inspector, even if they weren't formally logged as issues. The conversation contains the ground truth of what was observed.
+IMPORTANT SCORING RULES:
+1. Category scores MUST be proportional. If 1 out of 2 switches is missing, electrical score should be 50%, NOT 0%.
+2. If a door lock is missing but the door itself is fine, doors score should reflect that (e.g., 60-70%), NOT 100%.
+3. Calculate each category score based on: (working items / total items) × 100
+4. Only give 0% if ALL items in a category are non-functional or missing.
+5. Only give 100% if ALL items in a category are perfect with no issues.
 
 CRITICAL: Your summary counts MUST match the actual issues provided:
 - totalIssues: ${issues?.length || 0}
@@ -94,17 +99,17 @@ Generate a detailed inspection report in this EXACT JSON format:
   },
   "executiveSummary": "<2-3 paragraphs summarizing the key findings, overall condition, and immediate concerns>",
   "categoryScores": {
-    "flooring": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "walls": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "ceiling": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "windows": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "doors": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "electrical": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "plumbing": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "furniture": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "bathroom": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
-    "cleanliness": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<overall cleanliness of bedroom and bathroom>" },
-    "safety": { "score": <0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" }
+    "flooring": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "walls": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "ceiling": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "windows": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "doors": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "electrical": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "plumbing": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "furniture": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "bathroom": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" },
+    "cleanliness": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<overall cleanliness>" },
+    "safety": { "score": <proportional 0-100>, "status": "<Good/Fair/Poor>", "notes": "<specific observations>" }
   },
   "detailedFindings": [
     {
@@ -147,7 +152,6 @@ Be thorough and include EVERY observation from the conversation. Score appropria
             content: prompt
           }
         ],
-        temperature: 0.3,
       }),
     });
 
