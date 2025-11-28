@@ -91,6 +91,11 @@ export default function InspectionDetails() {
     });
   };
 
+  const getMediaUrl = (path: string) => {
+    const { data } = supabase.storage.from('inspection-media').getPublicUrl(path);
+    return data.publicUrl;
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-6xl mx-auto">
@@ -233,16 +238,38 @@ export default function InspectionDetails() {
           <div className="bg-white rounded-xl shadow-lg p-8 mb-8">
             <h2 className="text-2xl font-bold text-gray-900 mb-4">📸 Evidence Collected</h2>
             <div className="grid grid-cols-4 gap-4">
-              {media.map((item, idx) => (
-                <div key={idx} className="relative group">
-                  <div className="bg-gray-200 rounded-lg aspect-square flex items-center justify-center">
-                    <span className="text-5xl">{item.media_type === 'photo' ? '📷' : '🎥'}</span>
+              {media.map((item, idx) => {
+                const isVideo = item.media_type === 'video';
+                const url = getMediaUrl(item.storage_path);
+
+                return (
+                  <div key={idx} className="relative group">
+                    <div className="bg-gray-200 rounded-lg aspect-square flex items-center justify-center overflow-hidden">
+                      {isVideo ? (
+                        <video
+                          src={url}
+                          className="w-full h-full object-cover"
+                          controls
+                        />
+                      ) : (
+                        <img
+                          src={url}
+                          alt={item.file_name || `Evidence ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          onError={(e) => {
+                            console.error('Failed to load evidence image:', item.storage_path);
+                            e.currentTarget.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23ddd" width="100" height="100"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999"%3ENo Image%3C/text%3E%3C/svg%3E';
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div className="absolute bottom-2 left-2 right-2 bg-black bg-opacity-60 text-white text-xs p-1 text-center rounded">
+                      {item.file_name}
+                    </div>
                   </div>
-                  <div className="absolute bottom-2 left-2 right-2 bg-black bg-opacity-60 text-white text-xs p-1 text-center rounded">
-                    {item.file_name}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
