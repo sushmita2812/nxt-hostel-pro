@@ -390,27 +390,28 @@ export default function AdminDashboard() {
   
   return (
     <DashboardLayout title="Super Admin Dashboard">
-      <div className="space-y-8">
+      <div className="space-y-4 sm:space-y-8 px-2 sm:px-0">
         {/* Opening Timeline Notifications */}
         <OpeningTimelineNotification />
         
         {/* Header Actions */}
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Dashboard Overview</h1>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold">Dashboard Overview</h1>
           <Button
             onClick={() => navigate('/admin/users')}
-            className="gap-2"
+            className="gap-2 w-full sm:w-auto"
           >
             <UserPlus className="h-4 w-4" />
-            Manage Users
+            <span className="hidden sm:inline">Manage Users</span>
+            <span className="sm:hidden">Users</span>
           </Button>
         </div>
         
         <GlobalStatsCards {...statsData} />
         
         {/* University Performance Overview */}
-        <Card className="p-6">
-          <h2 className="text-2xl font-bold mb-6">University Performance Overview</h2>
+        <Card className="p-3 sm:p-6">
+          <h2 className="text-lg sm:text-xl lg:text-2xl font-bold mb-4 sm:mb-6">University Performance Overview</h2>
           {loading ? (
             <div className="space-y-2">
               {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}

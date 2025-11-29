@@ -321,27 +321,28 @@ export default function UniversityDashboard() {
 
   return (
     <DashboardLayout title="University Admin">
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6 px-2 sm:px-0">
         {/* Opening Timeline Notifications */}
         <OpeningTimelineNotification />
         
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight">{university.name}</h2>
-            <p className="text-muted-foreground">Hostel Readiness Report - {university.location}</p>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">{university.name}</h2>
+            <p className="text-sm sm:text-base text-muted-foreground truncate">Hostel Readiness Report - {university.location}</p>
           </div>
-          <Button className="gap-2">
+          <Button className="gap-2 w-full sm:w-auto shrink-0">
             <Download className="h-4 w-4" />
-            Download Report
+            <span className="hidden sm:inline">Download Report</span>
+            <span className="sm:hidden">Download</span>
           </Button>
         </div>
 
         {/* Overall Readiness Score - based on ready rooms / total rooms */}
         <Card className={`border-2 ${getStatusColor()}`}>
-          <CardContent className="pt-6">
-            <div className="grid md:grid-cols-2 gap-6">
+          <CardContent className="pt-4 sm:pt-6 px-3 sm:px-6">
+            <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
               {/* Overall Readiness */}
-              <div className="text-center">
+              <div className="text-center py-2 sm:py-0">
                 <div className={`mb-2 text-6xl font-bold ${stats.overallReadiness >= 90 ? 'text-success' : stats.overallReadiness >= 50 ? 'text-warning' : 'text-destructive'}`}>
                   {stats.overallReadiness}%
                 </div>
@@ -362,7 +363,7 @@ export default function UniversityDashboard() {
               </div>
 
               {/* Inspection Progress */}
-              <div className="text-center border-l pl-6">
+              <div className="text-center sm:border-l sm:pl-6 border-t sm:border-t-0 pt-4 sm:pt-0">
                 <div className={`mb-2 text-6xl font-bold ${stats.inspectionProgress >= 90 ? 'text-success' : stats.inspectionProgress >= 50 ? 'text-warning' : 'text-muted-foreground'}`}>
                   {stats.inspectionProgress}%
                 </div>
@@ -388,73 +389,73 @@ export default function UniversityDashboard() {
         </Card>
 
         {/* Status Breakdown */}
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
           <Card className="relative">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center justify-between">
-                NxtWave Rooms
+            <CardHeader className="pb-2 sm:pb-3">
+              <CardTitle className="text-xs sm:text-sm font-medium flex items-center justify-between">
+                <span className="truncate">NxtWave Rooms</span>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="h-6 w-6 sm:h-8 sm:w-8 shrink-0"
                   onClick={openEditTotalRooms}
                   title="Edit NxtWave assigned rooms"
                 >
-                  <Settings className="h-4 w-4" />
+                  <Settings className="h-3 w-3 sm:h-4 sm:w-4" />
                 </Button>
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold">{stats.nxtwaveRooms}</div>
-                <div className="text-sm text-muted-foreground">/ {stats.totalRooms} total</div>
+            <CardContent className="px-3 sm:px-6">
+              <div className="flex items-baseline gap-1 sm:gap-2">
+                <div className="text-2xl sm:text-3xl font-bold">{stats.nxtwaveRooms}</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">/ {stats.totalRooms}</div>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-[10px] sm:text-xs text-muted-foreground">
                 {stats.inspectedRooms} inspected
               </p>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Ready Rooms</CardTitle>
+            <CardHeader className="pb-2 sm:pb-3">
+              <CardTitle className="text-xs sm:text-sm font-medium truncate">Ready Rooms</CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold text-success">{stats.readyRooms}</div>
-                <div className="text-sm text-muted-foreground">/ {stats.inspectedRooms}</div>
+            <CardContent className="px-3 sm:px-6">
+              <div className="flex items-baseline gap-1 sm:gap-2">
+                <div className="text-2xl sm:text-3xl font-bold text-success">{stats.readyRooms}</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">/ {stats.inspectedRooms}</div>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-[10px] sm:text-xs text-muted-foreground">
                 90%+ quality score
               </p>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Minor Issues</CardTitle>
+            <CardHeader className="pb-2 sm:pb-3">
+              <CardTitle className="text-xs sm:text-sm font-medium truncate">Minor Issues</CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold text-warning">{stats.minorIssueRooms}</div>
-                <div className="text-sm text-muted-foreground">rooms</div>
+            <CardContent className="px-3 sm:px-6">
+              <div className="flex items-baseline gap-1 sm:gap-2">
+                <div className="text-2xl sm:text-3xl font-bold text-warning">{stats.minorIssueRooms}</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">rooms</div>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-[10px] sm:text-xs text-muted-foreground">
                 70-89% quality score
               </p>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Critical Issues</CardTitle>
+            <CardHeader className="pb-2 sm:pb-3">
+              <CardTitle className="text-xs sm:text-sm font-medium truncate">Critical Issues</CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="flex items-baseline gap-2">
-                <div className="text-3xl font-bold text-destructive">{stats.criticalRooms}</div>
-                <div className="text-sm text-muted-foreground">rooms</div>
+            <CardContent className="px-3 sm:px-6">
+              <div className="flex items-baseline gap-1 sm:gap-2">
+                <div className="text-2xl sm:text-3xl font-bold text-destructive">{stats.criticalRooms}</div>
+                <div className="text-xs sm:text-sm text-muted-foreground">rooms</div>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-[10px] sm:text-xs text-muted-foreground">
                 Below 70% - urgent fix
               </p>
             </CardContent>
