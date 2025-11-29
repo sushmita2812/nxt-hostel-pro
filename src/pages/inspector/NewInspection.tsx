@@ -203,7 +203,7 @@ export default function NewInspection() {
           <div className="text-center mb-8">
             <div className="text-6xl mb-4">🚀</div>
             <h1 className="text-4xl font-bold text-foreground mb-2">Start New Inspection</h1>
-            <p className="text-lg text-muted-foreground">Select a room to begin AI-guided inspection with NAVI</p>
+            <p className="text-lg text-muted-foreground">Select a room to begin AI video inspection</p>
           </div>
 
           {/* Form */}
@@ -444,12 +444,12 @@ export default function NewInspection() {
               {loading ? (
                 <>⏳ Starting Inspection...</>
               ) : (
-                <>🎤 Start AI Voice Inspection with NAVI</>
+                <>📹 Start AI Video Inspection</>
               )}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
-              NAVI will guide you through each inspection point using voice commands
+              Record a video walkthrough and let AI analyze the room condition
             </p>
           </div>
         </div>
@@ -457,9 +457,9 @@ export default function NewInspection() {
         {/* Info Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-card rounded-xl shadow-lg p-6 text-center border">
-            <div className="text-4xl mb-2">🎤</div>
-            <h3 className="font-bold text-foreground mb-1">Voice Guided</h3>
-            <p className="text-sm text-muted-foreground">Hands-free inspection with AI assistant</p>
+            <div className="text-4xl mb-2">📹</div>
+            <h3 className="font-bold text-foreground mb-1">Video Analysis</h3>
+            <p className="text-sm text-muted-foreground">AI analyzes room condition from video</p>
           </div>
           <div className="bg-card rounded-xl shadow-lg p-6 text-center border">
             <div className="text-4xl mb-2">📸</div>
