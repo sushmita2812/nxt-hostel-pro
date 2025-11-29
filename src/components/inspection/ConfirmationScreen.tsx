@@ -28,6 +28,19 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
     setConfirmations(prev => ({ ...prev, [index]: value }));
   };
 
+  const getIssueStatus = (idx: number, expected: number) => {
+    const confirmation = confirmations[idx];
+    if (confirmation === true) return { willReport: true, reason: "Inspector confirmed issue" };
+    
+    const actualCount = typeof confirmation === "number" ? confirmation : 
+                       (typeof analysis.discrepancies?.[idx]?.found === "number" ? analysis.discrepancies[idx].found : 0);
+    
+    if (actualCount < expected) {
+      return { willReport: true, reason: `Will report: ${actualCount} found < ${expected} expected` };
+    }
+    return { willReport: false, reason: `Won't report: ${actualCount} found ≥ ${expected} expected` };
+  };
+
   const handlePhotoCapture = async (index: number) => {
     try {
       const input = document.createElement('input');
@@ -81,30 +94,27 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
 
     const discrepancyIssues = (analysis.discrepancies || []).map((d: any, idx: number) => {
       const confirmationValue = confirmations[idx];
-      const actualCount =
-        typeof confirmationValue === "number"
+      
+      // Get actual count from inspector input or AI's found value
+      const actualCount = typeof confirmationValue === "number"
           ? confirmationValue
-          : typeof d.found === "number"
-          ? d.found
-          : 0;
+          : (typeof d.found === "number" ? d.found : 0);
 
-      const expected =
-        typeof d.expected === "number"
-          ? d.expected
-          : typeof d.found === "number"
-          ? d.found
-          : 0;
+      // Get expected count from AI analysis
+      const expected = typeof d.expected === "number" ? d.expected : 0;
 
+      // Determine if this should be reported as an issue
       let confirmed = false;
-
+      
       if (confirmationValue === true) {
-        // Inspector agrees with AI that this is an issue
+        // Inspector explicitly confirmed the issue exists
         confirmed = true;
-      } else if (confirmationValue === false) {
-        // Inspector says AI is wrong: only keep issue if actual count is LOWER than expected
+      } else if (confirmationValue === false || typeof confirmationValue === "number") {
+        // Inspector said "AI is wrong" OR provided exact count
+        // Only report if actual count is LESS than expected
         confirmed = actualCount < expected;
       } else {
-        // No explicit YES/NO, fall back to count comparison
+        // No response from inspector - use AI's assessment
         confirmed = actualCount < expected;
       }
 
@@ -143,7 +153,11 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
               <AlertTriangle className="h-5 w-5 text-destructive" />
               Item Discrepancies ({analysis.discrepancies.length})
             </h2>
-            {analysis.discrepancies.map((item: any, idx: number) => (
+            {analysis.discrepancies.map((item: any, idx: number) => {
+              const expected = typeof item.expected === "number" ? item.expected : 0;
+              const status = getIssueStatus(idx, expected);
+              
+              return (
               <Card key={idx} className="p-3 sm:p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2 sm:gap-4">
                   <div className="flex-1">
@@ -152,12 +166,22 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                       <Badge variant={getSeverityColor(item.severity)}>
                         {item.severity}
                       </Badge>
+                      {confirmations[idx] !== undefined && (
+                        <Badge variant={status.willReport ? "destructive" : "secondary"} className="text-xs">
+                          {status.willReport ? "📋 Will Report" : "✓ Won't Report"}
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground mb-2">
-                      <strong>Expected:</strong> {item.expected} | <strong>Found:</strong> {item.found}
+                      <strong>Expected:</strong> {item.expected} | <strong>AI Found:</strong> {item.found}
                     </p>
                     <p className="text-sm mb-2">{item.student_impact}</p>
                     <p className="text-sm font-medium">{item.confirmation_question}</p>
+                    {confirmations[idx] !== undefined && (
+                      <p className="text-xs text-muted-foreground mt-2 italic">
+                        {status.reason}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -182,15 +206,21 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                   </Button>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-sm whitespace-nowrap">Exact count:</span>
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="Enter actual count"
-                    onChange={(e) => handleConfirm(idx, parseInt(e.target.value) || 0)}
-                    className="flex-1"
-                  />
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm whitespace-nowrap font-medium">Actual count present:</span>
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="Enter actual count"
+                      value={typeof confirmations[idx] === "number" ? confirmations[idx] : ""}
+                      onChange={(e) => handleConfirm(idx, parseInt(e.target.value) || 0)}
+                      className="flex-1"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground pl-1">
+                    💡 Enter actual count to override AI. Issue reports only if actual {"<"} expected ({expected})
+                  </p>
                 </div>
 
                 {/* Photo evidence required for discrepancies too */}
@@ -244,7 +274,8 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                   )}
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
 
