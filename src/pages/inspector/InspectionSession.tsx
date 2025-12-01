@@ -133,9 +133,12 @@ export default function InspectionSession() {
             ? aiData.hasAc
             : roomData.has_ac;
         
+        // Build room type from inspector's selection, not from database
+        const roomTypeFromSelection = `${capacity}_sharing_${hasAc ? 'ac' : 'non_ac'}`;
+        
         setRoomConfig({
-          // Keep enum-based room type for display text
-          sharing: roomData.room_type,
+          // Use the inspector's selected room type from ai_analysis
+          sharing: roomTypeFromSelection,
           hasAc,
           hostelType,
           roomNumber: roomData.room_number,
