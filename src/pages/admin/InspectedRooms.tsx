@@ -44,8 +44,10 @@ export default function InspectedRooms() {
 
       const tableData: InspectionData[] = inspectionsData?.map(i => {
         const issues = issuesData?.filter(issue => issue.inspection_id === i.id) || [];
+        const aiAnalysis = i.ai_analysis as any;
         return {
           id: i.id,
+          roomId: i.room_id,
           roomNumber: i.rooms.room_number,
           university: i.rooms.universities.name,
           location: i.rooms.universities.location,
@@ -64,7 +66,12 @@ export default function InspectedRooms() {
           mediumCount: issues.filter(issue => issue.severity === 'medium').length,
           lowCount: issues.filter(issue => issue.severity === 'low').length,
           photoCount: 0,
-          videoCount: 0
+          videoCount: 0,
+          aiAnalysis: aiAnalysis ? {
+            sharing: aiAnalysis.sharing,
+            hasAc: aiAnalysis.hasAc,
+            hostelType: aiAnalysis.hostelType
+          } : undefined
         };
       }) || [];
 

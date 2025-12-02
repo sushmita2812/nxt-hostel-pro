@@ -124,6 +124,7 @@ export default function UniversityDetail() {
         })
         .map(i => {
           const inspIssues = issuesData?.filter(issue => issue.inspection_id === i.id) || [];
+          const aiAnalysis = i.ai_analysis as any;
           return {
             id: i.id,
             roomNumber: i.rooms.room_number,
@@ -145,7 +146,12 @@ export default function UniversityDetail() {
             mediumCount: inspIssues.filter(issue => issue.severity === 'medium').length,
             lowCount: inspIssues.filter(issue => issue.severity === 'low').length,
             photoCount: 0,
-            videoCount: 0
+            videoCount: 0,
+            aiAnalysis: aiAnalysis ? {
+              sharing: aiAnalysis.sharing,
+              hasAc: aiAnalysis.hasAc,
+              hostelType: aiAnalysis.hostelType
+            } : undefined
           };
         });
 

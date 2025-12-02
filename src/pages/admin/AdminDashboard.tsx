@@ -181,6 +181,7 @@ export default function AdminDashboard() {
         })
         .map(i => {
           const issues = issuesData?.filter(issue => issue.inspection_id === i.id) || [];
+          const aiAnalysis = i.ai_analysis as any;
           return {
             id: i.id,
             roomNumber: i.rooms.room_number,
@@ -202,7 +203,12 @@ export default function AdminDashboard() {
             mediumCount: issues.filter(issue => issue.severity === 'medium').length,
             lowCount: issues.filter(issue => issue.severity === 'low').length,
             photoCount: 0,
-            videoCount: 0
+            videoCount: 0,
+            aiAnalysis: aiAnalysis ? {
+              sharing: aiAnalysis.sharing,
+              hasAc: aiAnalysis.hasAc,
+              hostelType: aiAnalysis.hostelType
+            } : undefined
           };
         });
       

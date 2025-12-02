@@ -36,15 +36,18 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  History
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { exportToExcel } from "@/utils/reportGenerator";
+import { RoomInspectionHistory } from "@/components/inspector/RoomInspectionHistory";
 
 export interface InspectionData {
   id: string;
   roomNumber: string;
+  roomId: string;
   university: string;
   location: string;
   inspectionDate: string;
@@ -65,6 +68,12 @@ export interface InspectionData {
   photoCount: number;
   videoCount: number;
   notes?: string;
+  // AI analysis data for accurate room type display
+  aiAnalysis?: {
+    sharing?: number;
+    hasAc?: boolean;
+    hostelType?: string;
+  };
 }
 
 interface InspectionsTableProps {
@@ -80,6 +89,34 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
   const [currentPage, setCurrentPage] = useState(1);
   const [sortColumn, setSortColumn] = useState<string>("inspectionDate");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [historyDialog, setHistoryDialog] = useState<{
+    open: boolean;
+    roomId: string;
+    roomNumber: string;
+    universityName: string;
+  }>({ open: false, roomId: '', roomNumber: '', universityName: '' });
+  
+  // Helper to get accurate room type from ai_analysis
+  const getRoomTypeDisplay = (inspection: InspectionData) => {
+    const aiAnalysis = inspection.aiAnalysis;
+    if (aiAnalysis?.sharing && aiAnalysis.hasAc !== undefined) {
+      const sharing = aiAnalysis.sharing;
+      const hasAc = aiAnalysis.hasAc;
+      return {
+        type: `${sharing}_sharing_${hasAc ? 'ac' : 'non_ac'}`,
+        display: `${sharing}-Sharing ${hasAc ? 'AC' : 'Non-AC'}`,
+        capacity: sharing,
+        hasAc
+      };
+    }
+    // Fallback to room data
+    return {
+      type: inspection.roomType,
+      display: `${inspection.capacity}-Sharing ${inspection.hasAC ? 'AC' : 'Non-AC'}`,
+      capacity: inspection.capacity,
+      hasAc: inspection.hasAC
+    };
+  };
   
   // Filter by search
   const filteredInspections = inspections.filter(inspection => 
@@ -319,12 +356,17 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div>
-                        <div className="text-sm">{inspection.roomType}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {inspection.capacity}-Sharing {inspection.hasAC ? 'AC' : 'Non-AC'}
-                        </div>
-                      </div>
+                      {(() => {
+                        const roomTypeInfo = getRoomTypeDisplay(inspection);
+                        return (
+                          <div>
+                            <div className="text-sm">{roomTypeInfo.type}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {roomTypeInfo.display}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <div className={cn("text-2xl font-bold", getScoreColor(inspection.score))}>
@@ -379,6 +421,19 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
+                        <Button 
+                          size="sm" 
+                          variant="ghost"
+                          onClick={() => setHistoryDialog({
+                            open: true,
+                            roomId: inspection.roomId,
+                            roomNumber: inspection.roomNumber,
+                            universityName: inspection.university
+                          })}
+                        >
+                          <History className="h-4 w-4 mr-1" />
+                          History
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button size="sm" variant="ghost">
@@ -389,6 +444,15 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
                             <DropdownMenuItem onClick={() => navigate(`/inspector/inspection/${inspection.id}/report`)}>
                               <Eye className="h-4 w-4 mr-2" />
                               View Report
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setHistoryDialog({
+                              open: true,
+                              roomId: inspection.roomId,
+                              roomNumber: inspection.roomNumber,
+                              universityName: inspection.university
+                            })}>
+                              <History className="h-4 w-4 mr-2" />
+                              View Room History
                             </DropdownMenuItem>
                             <DropdownMenuItem>
                               <Download className="h-4 w-4 mr-2" />
@@ -406,6 +470,14 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
         </div>
       </div>
       
+      {/* Room History Dialog */}
+      <RoomInspectionHistory
+        open={historyDialog.open}
+        onClose={() => setHistoryDialog({ open: false, roomId: '', roomNumber: '', universityName: '' })}
+        roomId={historyDialog.roomId}
+        roomNumber={historyDialog.roomNumber}
+        universityName={historyDialog.universityName}
+      />
       {/* Pagination */}
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
