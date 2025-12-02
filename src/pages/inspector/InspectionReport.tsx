@@ -212,6 +212,68 @@ export default function InspectionReport() {
     return icons[category.toLowerCase()] || '📋';
   };
 
+  // Compute category scores from issues when AI category scores aren't available
+  const computeCategoryScoresFromIssues = () => {
+    const categories: Record<string, { score: number; status: string; notes: string }> = {
+      furniture: { score: 100, status: 'Good', notes: 'No issues' },
+      electrical: { score: 100, status: 'Good', notes: 'No issues' },
+      bathroom: { score: 100, status: 'Good', notes: 'No issues' },
+      doors: { score: 100, status: 'Good', notes: 'No issues' },
+      windows: { score: 100, status: 'Good', notes: 'No issues' },
+      cleanliness: { score: 100, status: 'Good', notes: 'No issues' },
+      safety: { score: 100, status: 'Good', notes: 'No issues' },
+    };
+
+    const categoryKeywords: Record<string, string[]> = {
+      furniture: ['bed', 'table', 'chair', 'wardrobe', 'mattress', 'desk', 'cupboard', 'furniture'],
+      electrical: ['socket', 'switch', 'light', 'fan', 'ac', 'wiring', 'electrical', 'power'],
+      bathroom: ['toilet', 'washbasin', 'shower', 'bathroom', 'mirror', 'geyser', 'tap', 'water'],
+      doors: ['door', 'lock', 'handle'],
+      windows: ['window', 'glass', 'curtain'],
+      cleanliness: ['clean', 'dust', 'dirt', 'stain'],
+      safety: ['safety', 'hazard', 'fire', 'emergency'],
+    };
+
+    const severityDeductions: Record<string, number> = {
+      critical: 40,
+      high: 25,
+      medium: 15,
+      low: 8,
+    };
+
+    issues.forEach(issue => {
+      const titleLower = (issue.title || '').toLowerCase();
+      const descLower = (issue.description || '').toLowerCase();
+      const combinedText = `${titleLower} ${descLower}`;
+      
+      let matchedCategory = 'furniture';
+      for (const [category, keywords] of Object.entries(categoryKeywords)) {
+        if (keywords.some(keyword => combinedText.includes(keyword))) {
+          matchedCategory = category;
+          break;
+        }
+      }
+      
+      const deduction = severityDeductions[issue.severity] || 10;
+      categories[matchedCategory].score = Math.max(0, categories[matchedCategory].score - deduction);
+      categories[matchedCategory].notes = 'Issues found';
+    });
+
+    Object.keys(categories).forEach(key => {
+      const cat = categories[key];
+      if (cat.score >= 80) cat.status = 'Good';
+      else if (cat.score >= 50) cat.status = 'Fair';
+      else cat.status = 'Poor';
+    });
+
+    return categories;
+  };
+
+  // Use AI category scores if available, otherwise compute from issues
+  const categoryScores = (aiAnalysis.categoryScores && Object.keys(aiAnalysis.categoryScores).length > 0)
+    ? aiAnalysis.categoryScores
+    : computeCategoryScoresFromIssues();
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted print:bg-white">
       {/* Header */}
@@ -354,32 +416,32 @@ export default function InspectionReport() {
         )}
 
         {/* Category Scores */}
-        {aiAnalysis.categoryScores && Object.keys(aiAnalysis.categoryScores).length > 0 && (
+        {Object.keys(categoryScores).length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>📊 Category Scores</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                {Object.entries(aiAnalysis.categoryScores).map(([category, data]) => (
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4">
+                {Object.entries(categoryScores).map(([category, data]) => (
                   <div 
                     key={category} 
-                    className={`p-4 rounded-lg border-2 ${
-                      data.score >= 80 ? 'bg-green-50 border-green-200' :
-                      data.score >= 60 ? 'bg-yellow-50 border-yellow-200' :
-                      'bg-red-50 border-red-200'
+                    className={`p-3 sm:p-4 rounded-lg border-2 ${
+                      data.score >= 80 ? 'bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-800' :
+                      data.score >= 50 ? 'bg-yellow-50 border-yellow-200 dark:bg-yellow-950/20 dark:border-yellow-800' :
+                      'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-800'
                     }`}
                   >
-                    <div className="text-2xl mb-1">{getCategoryIcon(category)}</div>
-                    <div className="font-semibold capitalize text-sm">{category}</div>
-                    <div className={`text-2xl font-bold ${
+                    <div className="text-xl sm:text-2xl mb-1">{getCategoryIcon(category)}</div>
+                    <div className="font-semibold capitalize text-xs sm:text-sm">{category}</div>
+                    <div className={`text-xl sm:text-2xl font-bold ${
                       data.score >= 80 ? 'text-green-600' :
-                      data.score >= 60 ? 'text-yellow-600' :
+                      data.score >= 50 ? 'text-yellow-600' :
                       'text-red-600'
                     }`}>
                       {data.score}%
                     </div>
-                    <div className="text-xs text-muted-foreground">{data.status}</div>
+                    <div className="text-[10px] sm:text-xs text-muted-foreground">{data.status}</div>
                   </div>
                 ))}
               </div>

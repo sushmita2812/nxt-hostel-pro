@@ -5,6 +5,89 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Generate category scores based on issues found
+function generateCategoryScoresFromIssues(issues: any[]) {
+  // Define all categories with default perfect scores
+  const categories: Record<string, { score: number; status: string; notes: string; issueCount: number }> = {
+    flooring: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    walls: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    ceiling: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    windows: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    doors: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    electrical: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    plumbing: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    furniture: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    bathroom: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    cleanliness: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+    safety: { score: 100, status: 'Good', notes: 'No issues detected', issueCount: 0 },
+  };
+
+  // Map issue titles/descriptions to categories
+  const categoryKeywords: Record<string, string[]> = {
+    furniture: ['bed', 'table', 'chair', 'wardrobe', 'mattress', 'desk', 'cupboard', 'furniture'],
+    electrical: ['socket', 'switch', 'light', 'fan', 'ac', 'wiring', 'electrical', 'power'],
+    plumbing: ['tap', 'water', 'pipe', 'drain', 'geyser', 'leak', 'plumbing'],
+    bathroom: ['toilet', 'washbasin', 'shower', 'bathroom', 'mirror'],
+    doors: ['door', 'lock', 'handle'],
+    windows: ['window', 'glass', 'curtain'],
+    flooring: ['floor', 'tile', 'carpet'],
+    walls: ['wall', 'paint', 'crack'],
+    ceiling: ['ceiling', 'roof'],
+    cleanliness: ['clean', 'dust', 'dirt', 'stain'],
+    safety: ['safety', 'hazard', 'fire', 'emergency'],
+  };
+
+  // Severity deductions - proportional deduction per issue
+  const severityDeductions: Record<string, number> = {
+    critical: 40,
+    high: 25,
+    medium: 15,
+    low: 8,
+  };
+
+  // Process each issue and assign to category
+  (issues || []).forEach((issue: any) => {
+    const titleLower = (issue.title || '').toLowerCase();
+    const descLower = (issue.description || '').toLowerCase();
+    const combinedText = `${titleLower} ${descLower}`;
+    
+    // Find matching category
+    let matchedCategory = 'furniture'; // default
+    for (const [category, keywords] of Object.entries(categoryKeywords)) {
+      if (keywords.some(keyword => combinedText.includes(keyword))) {
+        matchedCategory = category;
+        break;
+      }
+    }
+    
+    // Apply deduction to the category
+    const deduction = severityDeductions[issue.severity] || 10;
+    categories[matchedCategory].score = Math.max(0, categories[matchedCategory].score - deduction);
+    categories[matchedCategory].issueCount++;
+    categories[matchedCategory].notes = `${categories[matchedCategory].issueCount} issue(s) found`;
+  });
+
+  // Set status based on score
+  Object.keys(categories).forEach(key => {
+    const cat = categories[key];
+    if (cat.score >= 80) {
+      cat.status = 'Good';
+    } else if (cat.score >= 50) {
+      cat.status = 'Fair';
+    } else {
+      cat.status = 'Poor';
+    }
+  });
+
+  // Return without issueCount (internal tracking)
+  const result: Record<string, { score: number; status: string; notes: string }> = {};
+  Object.entries(categories).forEach(([key, value]) => {
+    result[key] = { score: value.score, status: value.status, notes: value.notes };
+  });
+
+  return result;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -186,6 +269,9 @@ Be thorough and include EVERY observation from the conversation. Score appropria
       const deductions = (criticalCount * 25) + (highCount * 15) + (mediumCount * 8) + (lowCount * 3);
       const overallScore = Math.max(0, baseScore - deductions);
 
+      // Generate category scores from issues
+      const categoryScores = generateCategoryScoresFromIssues(issues);
+
       const fallbackReport = {
         summary: {
           overallScore,
@@ -197,6 +283,7 @@ Be thorough and include EVERY observation from the conversation. Score appropria
           lowIssues: lowCount
         },
         executiveSummary: `This inspection of Room ${roomInfo?.roomNumber} at ${roomInfo?.university} identified ${totalIssues} issues requiring attention. ${criticalCount > 0 ? `There are ${criticalCount} critical issues that need immediate attention. ` : ''}The room ${overallScore >= 70 ? 'is generally in acceptable condition but requires maintenance.' : 'requires significant repairs before it can be occupied.'}`,
+        categoryScores,
         detailedFindings: issues?.map((issue: any) => ({
           category: issue.category,
           item: issue.title,
@@ -251,6 +338,9 @@ Be thorough and include EVERY observation from the conversation. Score appropria
       const deductions = (criticalCount * 25) + (highCount * 15) + (mediumCount * 8) + (lowCount * 3);
       const overallScore = Math.max(0, baseScore - deductions);
       
+      // Generate category scores from issues
+      const categoryScores = generateCategoryScoresFromIssues(issues);
+      
       report = {
         summary: {
           overallScore,
@@ -262,6 +352,7 @@ Be thorough and include EVERY observation from the conversation. Score appropria
           lowIssues: lowCount
         },
         executiveSummary: `This inspection of Room ${roomInfo?.roomNumber} at ${roomInfo?.university} identified ${totalIssues} issues requiring attention. ${criticalCount > 0 ? `There are ${criticalCount} critical issues that need immediate attention. ` : ''}The room ${overallScore >= 70 ? 'is generally in acceptable condition but requires maintenance.' : 'requires significant repairs before it can be occupied.'}`,
+        categoryScores,
         detailedFindings: issues?.map((issue: any) => ({
           category: issue.category,
           item: issue.title,
