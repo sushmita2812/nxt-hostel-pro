@@ -227,7 +227,7 @@ export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, unive
                               size="sm"
                               onClick={() => {
                                 onClose();
-                                navigate(`/inspector/report/${insp.id}`);
+                                navigate(`/inspector/inspection/${insp.id}/report`);
                               }}
                               className="text-xs h-7 sm:h-8 px-2 sm:px-3"
                             >
