@@ -73,20 +73,14 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
 
   const canProceed = () => {
     const discrepancyCount = analysis.discrepancies?.length || 0;
-    const conditionCount = analysis.condition_issues?.length || 0;
-    const totalItems = discrepancyCount + conditionCount;
 
     // Every discrepancy must be explicitly confirmed (YES/NO or exact count)
     const allDiscrepanciesConfirmed = Array.from({ length: discrepancyCount }).every(
       (_, idx) => confirmations[idx] !== undefined
     );
 
-    // Require at least one photo for ALL issues (discrepancies + condition issues)
-    const allPhotosProvided = Array.from({ length: totalItems }).every(
-      (_, idx) => evidencePhotos[idx]?.length > 0
-    );
-
-    return allDiscrepanciesConfirmed && allPhotosProvided;
+    // Photos are now optional - report can be generated without photos
+    return allDiscrepanciesConfirmed;
   };
 
   const handleSubmit = () => {
@@ -268,8 +262,8 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                   )}
 
                   {(!evidencePhotos[idx] || evidencePhotos[idx].length === 0) && (
-                    <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
-                      <p className="text-xs sm:text-sm text-destructive font-medium">⚠️ Photo evidence required for this discrepancy</p>
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                      <p className="text-xs sm:text-sm text-amber-700 font-medium">📷 Photo evidence recommended (optional)</p>
                     </div>
                   )}
                 </div>
@@ -357,8 +351,8 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                   )}
 
                   {photos.length === 0 && (
-                    <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
-                      <p className="text-xs sm:text-sm text-destructive font-medium">⚠️ Photo evidence required - tap button above to capture</p>
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                      <p className="text-xs sm:text-sm text-amber-700 font-medium">📷 Photo evidence recommended (optional)</p>
                     </div>
                   )}
                 </Card>
@@ -384,7 +378,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
               className="w-full text-sm sm:text-base"
             >
               <CheckCircle className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-              {canProceed() ? 'GENERATE REPORT' : 'COMPLETE ALL CONFIRMATIONS & PHOTOS'}
+              {canProceed() ? 'GENERATE REPORT' : 'COMPLETE ALL CONFIRMATIONS'}
             </Button>
           </div>
         </div>

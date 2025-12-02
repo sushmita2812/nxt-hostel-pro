@@ -34,7 +34,7 @@ export default function InspectorDashboard() {
   const [inspections, setInspections] = useState<any[]>([]);
   const [universities, setUniversities] = useState<UniversityAssignment[]>([]);
   const [selectedUniversity, setSelectedUniversity] = useState<UniversityAssignment | null>(null);
-  const [filter, setFilter] = useState<'all' | 'completed' | 'critical' | 'ready'>('all');
+  const [filter, setFilter] = useState<'all' | 'completed' | 'critical' | 'ready' | 'draft'>('all');
   const [universityFilter, setUniversityFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [editingUniversity, setEditingUniversity] = useState<UniversityAssignment | null>(null);
@@ -280,6 +280,7 @@ export default function InspectorDashboard() {
   const completedCount = baseFilteredInspections.filter(i => i.status === 'submitted' || i.status === 'approved').length;
   const criticalCount = baseFilteredInspections.filter(i => i.critical_issues_count > 0).length;
   const readyCount = baseFilteredInspections.filter(i => i.overall_score >= 90).length;
+  const draftCount = baseFilteredInspections.filter(i => i.status === 'draft').length;
 
   // Then apply status filter on top of university filter
   let filteredInspections = baseFilteredInspections;
@@ -289,6 +290,8 @@ export default function InspectorDashboard() {
     filteredInspections = baseFilteredInspections.filter(i => i.critical_issues_count > 0);
   } else if (filter === 'ready') {
     filteredInspections = baseFilteredInspections.filter(i => i.overall_score >= 90);
+  } else if (filter === 'draft') {
+    filteredInspections = baseFilteredInspections.filter(i => i.status === 'draft');
   }
 
   const inProgressCount = inspections.filter(i => i.status === 'draft').length;
@@ -366,31 +369,57 @@ export default function InspectorDashboard() {
         {/* Opening Timeline Notifications */}
         <OpeningTimelineNotification />
         
-        {/* BIG PROGRESS CARD */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-xl sm:rounded-2xl shadow-2xl p-4 sm:p-8 mb-4 sm:mb-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 sm:mb-6">
-            <div>
-              <h2 className="text-xl sm:text-3xl font-bold mb-1 sm:mb-2">Overall Progress</h2>
-              <p className="text-sm sm:text-base text-blue-100">Across all assignments 🚀</p>
+        {/* STATS CARDS - Replacing Overall Progress */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-4 sm:mb-8">
+          <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-2xl sm:text-3xl">✅</span>
+              <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-white/20 flex items-center justify-center">
+                <span className="text-xs sm:text-sm font-bold">{totalAssigned > 0 ? Math.round((totalCompleted / totalAssigned) * 100) : 0}%</span>
+              </div>
             </div>
-            <div className="text-left sm:text-right">
-              <div className="text-4xl sm:text-6xl font-bold">{totalCompleted}/{totalAssigned}</div>
-              <p className="text-blue-100 text-sm sm:text-lg">rooms completed</p>
-            </div>
+            <p className="text-2xl sm:text-4xl font-bold">{totalCompleted}</p>
+            <p className="text-green-100 text-xs sm:text-sm font-medium">Completed</p>
+            <p className="text-green-200/70 text-[10px] sm:text-xs mt-1">of {totalAssigned} assigned</p>
           </div>
           
-          {/* Progress Bar */}
-          <div className="bg-blue-800 rounded-full h-4 sm:h-6 overflow-hidden mb-2 sm:mb-3">
-            <div 
-              className="bg-white h-full rounded-full transition-all duration-500 flex items-center justify-end pr-2 sm:pr-3"
-              style={{ width: `${Math.min(progressPercent, 100)}%` }}
-            >
-              {progressPercent > 10 && (
-                <span className="text-blue-600 font-bold text-xs sm:text-sm">
-                  {progressPercent}%
-                </span>
+          <div className="bg-gradient-to-br from-yellow-500 to-amber-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-2xl sm:text-3xl">⏳</span>
+            </div>
+            <p className="text-2xl sm:text-4xl font-bold">{pendingRooms}</p>
+            <p className="text-yellow-100 text-xs sm:text-sm font-medium">Pending</p>
+            <p className="text-yellow-200/70 text-[10px] sm:text-xs mt-1">Rooms remaining</p>
+          </div>
+          
+          <div className="bg-gradient-to-br from-purple-500 to-violet-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-2xl sm:text-3xl">⚡</span>
+            </div>
+            <p className="text-2xl sm:text-4xl font-bold">{avgTimePerRoom}<span className="text-lg sm:text-xl">m</span></p>
+            <p className="text-purple-100 text-xs sm:text-sm font-medium">Avg Time</p>
+            <p className="text-purple-200/70 text-[10px] sm:text-xs mt-1">Per room</p>
+          </div>
+          
+          <div className="bg-gradient-to-br from-red-500 to-rose-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-2xl sm:text-3xl">🚨</span>
+              {criticalIssuesFound > 0 && (
+                <span className="h-2 w-2 sm:h-3 sm:w-3 rounded-full bg-white animate-pulse"></span>
               )}
             </div>
+            <p className="text-2xl sm:text-4xl font-bold">{criticalIssuesFound}</p>
+            <p className="text-red-100 text-xs sm:text-sm font-medium">Critical</p>
+            <p className="text-red-200/70 text-[10px] sm:text-xs mt-1">Issues today</p>
+          </div>
+          
+          <div className="bg-gradient-to-br from-slate-500 to-gray-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-2xl sm:text-3xl">📝</span>
+            </div>
+            <p className="text-2xl sm:text-4xl font-bold">{inProgressCount}</p>
+            <p className="text-slate-100 text-xs sm:text-sm font-medium">Draft</p>
+            <p className="text-slate-200/70 text-[10px] sm:text-xs mt-1">In progress</p>
           </div>
         </div>
 
@@ -537,52 +566,6 @@ export default function InspectorDashboard() {
           </div>
         </div>
         
-        {/* STATS CARDS */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-4 sm:mb-8">
-          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-green-500 hover:shadow-2xl transition-shadow">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
-              <div className="flex-1">
-                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Completed</h3>
-                <p className="text-2xl sm:text-4xl font-bold text-green-600 mt-1 sm:mt-2">{totalCompleted}</p>
-                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Total rooms</p>
-              </div>
-              <div className="text-3xl sm:text-5xl">✅</div>
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-yellow-500 hover:shadow-2xl transition-shadow">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
-              <div className="flex-1">
-                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Pending</h3>
-                <p className="text-2xl sm:text-4xl font-bold text-yellow-600 mt-1 sm:mt-2">{pendingRooms}</p>
-                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Remaining</p>
-              </div>
-              <div className="text-3xl sm:text-5xl">⏳</div>
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-purple-500 hover:shadow-2xl transition-shadow">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
-              <div className="flex-1">
-                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Avg Time</h3>
-                <p className="text-2xl sm:text-4xl font-bold text-purple-600 mt-1 sm:mt-2">{avgTimePerRoom}m</p>
-                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Per room</p>
-              </div>
-              <div className="text-3xl sm:text-5xl">⚡</div>
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-red-500 hover:shadow-2xl transition-shadow">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-2">
-              <div className="flex-1">
-                <h3 className="text-gray-500 text-xs sm:text-sm font-bold uppercase">Critical</h3>
-                <p className="text-2xl sm:text-4xl font-bold text-red-600 mt-1 sm:mt-2">{criticalIssuesFound}</p>
-                <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">Today</p>
-              </div>
-              <div className="text-3xl sm:text-5xl">🚨</div>
-            </div>
-          </div>
-        </div>
         
         {/* PRIMARY ACTION BUTTON */}
         <div className="mb-4 sm:mb-8 text-center">
@@ -676,6 +659,16 @@ export default function InspectorDashboard() {
                 }`}
               >
                 🟢 <span className="hidden sm:inline">Ready </span>({readyCount})
+              </button>
+              <button 
+                onClick={() => setFilter('draft')}
+                className={`px-3 sm:px-5 py-1.5 sm:py-3 rounded-lg font-bold text-xs sm:text-sm transition-all ${
+                  filter === 'draft' 
+                    ? 'bg-slate-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                📝 <span className="hidden sm:inline">Draft </span>({draftCount})
               </button>
             </div>
           </div>
