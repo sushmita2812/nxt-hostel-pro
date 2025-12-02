@@ -7,9 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, UserPlus, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Loader2, UserPlus, ArrowLeft, Eye, EyeOff, Building2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 
 type UserRole = 'manager' | 'university_admin' | 'inspector';
 
@@ -25,6 +27,7 @@ export default function UserManagement() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [universities, setUniversities] = useState<University[]>([]);
+  const [selectedUniversities, setSelectedUniversities] = useState<string[]>([]);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -54,6 +57,14 @@ export default function UserManagement() {
     }
   };
 
+  const handleUniversityToggle = (universityId: string) => {
+    setSelectedUniversities(prev => 
+      prev.includes(universityId)
+        ? prev.filter(id => id !== universityId)
+        : [...prev, universityId]
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -75,17 +86,24 @@ export default function UserManagement() {
       return;
     }
 
+    if (formData.role === 'inspector' && selectedUniversities.length === 0) {
+      toast({
+        title: "Validation Error",
+        description: "Please assign at least one university to the inspector",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      // Get current session token
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
         throw new Error('Not authenticated');
       }
 
-      // Call edge function to create user with proper admin privileges
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-user`, {
         method: 'POST',
         headers: {
@@ -98,6 +116,7 @@ export default function UserManagement() {
           fullName: formData.fullName,
           role: formData.role,
           universityId: formData.role === 'university_admin' ? formData.universityId : null,
+          assignedUniversityIds: formData.role === 'inspector' ? selectedUniversities : [],
         }),
       });
 
@@ -112,7 +131,6 @@ export default function UserManagement() {
         description: `User account created for ${formData.email}`,
       });
 
-      // Reset form
       setFormData({
         email: '',
         password: '',
@@ -120,6 +138,7 @@ export default function UserManagement() {
         role: '',
         universityId: '',
       });
+      setSelectedUniversities([]);
 
     } catch (error: any) {
       toast({
@@ -232,7 +251,10 @@ export default function UserManagement() {
                 <Label htmlFor="role">Role *</Label>
                 <Select
                   value={formData.role}
-                  onValueChange={(value) => setFormData({ ...formData, role: value as UserRole })}
+                  onValueChange={(value) => {
+                    setFormData({ ...formData, role: value as UserRole });
+                    setSelectedUniversities([]);
+                  }}
                   disabled={isLoading}
                 >
                   <SelectTrigger>
@@ -248,7 +270,7 @@ export default function UserManagement() {
                 </Select>
               </div>
 
-              {/* University Name (conditional) */}
+              {/* University Name (for university_admin) */}
               {formData.role === 'university_admin' && (
                 <div className="space-y-2">
                   <Label htmlFor="universityName">University Name *</Label>
@@ -268,6 +290,61 @@ export default function UserManagement() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+              )}
+
+              {/* Assign Universities (for inspector) */}
+              {formData.role === 'inspector' && (
+                <div className="space-y-3">
+                  <Label>Assign Universities *</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Select universities this inspector will have access to
+                  </p>
+                  
+                  {/* Selected universities badges */}
+                  {selectedUniversities.length > 0 && (
+                    <div className="flex flex-wrap gap-2 p-3 bg-muted rounded-lg">
+                      {selectedUniversities.map(id => {
+                        const uni = universities.find(u => u.id === id);
+                        return uni ? (
+                          <Badge key={id} variant="secondary" className="flex items-center gap-1">
+                            <Building2 className="h-3 w-3" />
+                            {uni.name}
+                            <button
+                              type="button"
+                              onClick={() => handleUniversityToggle(id)}
+                              className="ml-1 hover:text-destructive"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+                  
+                  {/* University checkboxes */}
+                  <div className="border rounded-lg max-h-48 overflow-y-auto">
+                    {universities.map((university) => (
+                      <label
+                        key={university.id}
+                        className="flex items-center gap-3 p-3 hover:bg-muted cursor-pointer border-b last:border-b-0"
+                      >
+                        <Checkbox
+                          checked={selectedUniversities.includes(university.id)}
+                          onCheckedChange={() => handleUniversityToggle(university.id)}
+                          disabled={isLoading}
+                        />
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{university.name}</span>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {selectedUniversities.length} university(ies) selected
+                  </p>
                 </div>
               )}
 
