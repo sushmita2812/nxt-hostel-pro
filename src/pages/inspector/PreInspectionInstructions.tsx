@@ -35,7 +35,7 @@ export default function PreInspectionInstructions({
         <Card className="p-6 space-y-4">
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <Check className="h-5 w-5 text-green-500" />
-            Expected Items Checklist
+            Room Checklist
           </h2>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="space-y-1">
@@ -88,38 +88,23 @@ export default function PreInspectionInstructions({
         <Card className="p-6 space-y-4">
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <Camera className="h-5 w-5 text-primary" />
-            Video Recording Instructions
+            Video Recording Guide
           </h2>
           <div className="space-y-3">
-            {[
-              "Start at entrance, hold phone horizontally",
-              "Pan slowly left to right (30-60 seconds)",
-              "Pause on each bed, show all tables/chairs",
-              `Zoom in on ${roomConfig.hasAc ? 'AC unit' : 'ceiling fan'} ${!roomConfig.hasAc ? '(record fan at full speed for 5 seconds)' : ''}`,
-              "Count power sockets while panning",
-              "Enter bathroom, show toilet/sink/shower (15-20 seconds)",
-              "Return to main room, show door lock and windows",
-              "Final 360° overview from center"
-            ].map((instruction, idx) => (
-              <div key={idx} className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
-                  {idx + 1}
-                </div>
-                <p className="pt-1 text-sm">{instruction}</p>
-              </div>
-            ))}
+            <div className="grid gap-2 text-sm">
+              <p className="font-medium">Essential Steps:</p>
+              <ul className="space-y-1.5 text-muted-foreground pl-4">
+                <li>• Hold phone horizontally (landscape mode)</li>
+                <li>• Turn on all lights before starting</li>
+                <li>• Start at entrance, pan slowly left to right</li>
+                <li>• Show each bed, table, chair, and wardrobe</li>
+                <li>• Capture {roomConfig.hasAc ? 'AC unit' : 'ceiling fan'} clearly</li>
+                <li>• Enter bathroom - show toilet, sink, shower</li>
+                <li>• Final 360° overview from room center</li>
+                <li>• Total duration: 60-90 seconds</li>
+              </ul>
+            </div>
           </div>
-        </Card>
-
-        <Card className="p-6 bg-primary/5 border-primary/20">
-          <h3 className="font-semibold mb-2">📹 Recording Tips</h3>
-          <ul className="space-y-1 text-sm text-muted-foreground">
-            <li>• Move slowly and ensure good lighting</li>
-            <li>• Use landscape mode (horizontal)</li>
-            <li>• Hold phone steady</li>
-            <li>• Turn on all lights before recording</li>
-            <li>• Total video: 60-90 seconds recommended</li>
-          </ul>
         </Card>
 
         <Button 

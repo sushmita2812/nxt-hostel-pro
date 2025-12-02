@@ -48,6 +48,10 @@ export default function VideoRecorder({ onVideoRecorded, onBack }: VideoRecorder
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
     }
+    // Clear the video source when stopping camera
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
   };
 
   const startRecording = () => {
@@ -143,7 +147,14 @@ export default function VideoRecorder({ onVideoRecorded, onBack }: VideoRecorder
           src={recordedVideo || undefined}
           className="w-full h-full object-cover"
           controls={!!recordedVideo}
+          loop={!!recordedVideo}
         />
+        
+        {recordedVideo && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-2 rounded-full font-semibold">
+            ✓ Recording Complete - Review Your Video
+          </div>
+        )}
         
         {isRecording && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-red-500 text-white px-4 py-2 rounded-full flex items-center gap-2 animate-pulse">
