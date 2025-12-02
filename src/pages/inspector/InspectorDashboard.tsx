@@ -133,9 +133,16 @@ export default function InspectorDashboard() {
       setInspections(processedInspections);
 
       // Calculate per-university stats using separate boys and girls hostel room counts
+      // Count UNIQUE rooms (reinspections of same room don't increase done count)
       const universityStats: UniversityAssignment[] = (allUniversities || []).map(uni => {
         const uniInspections = processedInspections.filter(i => i.university_id === uni.id);
-        const completedRooms = uniInspections.filter(i => i.status === 'submitted' || i.status === 'approved').length;
+        // Get unique room IDs that have at least one completed inspection
+        const completedRoomIds = new Set(
+          uniInspections
+            .filter(i => i.status === 'submitted' || i.status === 'approved')
+            .map(i => i.room_id)
+        );
+        const completedRooms = completedRoomIds.size;
         
         return {
           id: uni.id,
@@ -278,25 +285,38 @@ export default function InspectorDashboard() {
     baseFilteredInspections = inspections.filter(i => i.university_id === universityFilter);
   }
 
-  // Calculate counts from university-filtered inspections
-  const completedCount = baseFilteredInspections.filter(i => i.status === 'submitted' || i.status === 'approved').length;
-  const criticalCount = baseFilteredInspections.filter(i => i.critical_issues_count > 0).length;
-  const readyCount = baseFilteredInspections.filter(i => i.overall_score >= 90).length;
-  const draftCount = baseFilteredInspections.filter(i => i.status === 'draft').length;
+  // Show only the LATEST inspection per room (for Recent Inspections table)
+  // Multiple inspections of same room should only appear in Room History
+  const latestInspectionPerRoom = (() => {
+    const roomMap = new Map<string, any>();
+    // inspections are already sorted by created_at desc, so first occurrence is latest
+    baseFilteredInspections.forEach(insp => {
+      if (!roomMap.has(insp.room_id)) {
+        roomMap.set(insp.room_id, insp);
+      }
+    });
+    return Array.from(roomMap.values());
+  })();
 
-  // Then apply status filter on top of university filter
-  let filteredInspections = baseFilteredInspections;
+  // Calculate counts from latest inspections per room (not all inspections)
+  const completedCount = latestInspectionPerRoom.filter(i => i.status === 'submitted' || i.status === 'approved').length;
+  const criticalCount = latestInspectionPerRoom.filter(i => i.critical_issues_count > 0).length;
+  const readyCount = latestInspectionPerRoom.filter(i => i.overall_score >= 90).length;
+  const draftCount = latestInspectionPerRoom.filter(i => i.status === 'draft').length;
+
+  // Then apply status filter on top of latest-per-room filter
+  let filteredInspections = latestInspectionPerRoom;
   if (filter === 'completed') {
-    filteredInspections = baseFilteredInspections.filter(i => i.status === 'submitted' || i.status === 'approved');
+    filteredInspections = latestInspectionPerRoom.filter(i => i.status === 'submitted' || i.status === 'approved');
   } else if (filter === 'critical') {
-    filteredInspections = baseFilteredInspections.filter(i => i.critical_issues_count > 0);
+    filteredInspections = latestInspectionPerRoom.filter(i => i.critical_issues_count > 0);
   } else if (filter === 'ready') {
-    filteredInspections = baseFilteredInspections.filter(i => i.overall_score >= 90);
+    filteredInspections = latestInspectionPerRoom.filter(i => i.overall_score >= 90);
   } else if (filter === 'draft') {
-    filteredInspections = baseFilteredInspections.filter(i => i.status === 'draft');
+    filteredInspections = latestInspectionPerRoom.filter(i => i.status === 'draft');
   }
 
-  const inProgressCount = inspections.filter(i => i.status === 'draft').length;
+  const inProgressCount = latestInspectionPerRoom.filter(i => i.status === 'draft').length;
 
   const totalInspections = filteredInspections.length;
   const totalPages = Math.ceil(totalInspections / itemsPerPage);
