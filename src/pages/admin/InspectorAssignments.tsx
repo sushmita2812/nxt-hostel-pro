@@ -359,19 +359,19 @@ export default function InspectorAssignments() {
               {assignmentsByInspector.map(({
             inspector,
             universities: assignedUnis
-          }) => <Card key={inspector.user_id} className="border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
-                  <div className="bg-gradient-to-r from-slate-800 to-slate-900 px-4 sm:px-6 py-4 bg-primary-foreground">
+          }) => <Card key={inspector.user_id} className="border border-slate-200 shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+                  <div className="bg-gradient-to-r from-slate-50 to-blue-50 px-4 sm:px-6 py-4 border-b border-slate-200">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3 sm:gap-4">
-                        <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-gradient-to-br from-blue-400 to-blue-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">
+                        <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-md">
                           {inspector.full_name.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <h3 className="font-semibold text-white text-sm sm:text-base">{inspector.full_name}</h3>
-                          <p className="text-sm text-slate-400">{inspector.email}</p>
+                          <h3 className="font-semibold text-slate-900 text-sm sm:text-base">{inspector.full_name}</h3>
+                          <p className="text-sm text-slate-500">{inspector.email}</p>
                         </div>
                       </div>
-                      <Badge className={`${assignedUnis.length > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-700 text-slate-400'}`}>
+                      <Badge className={`${assignedUnis.length > 0 ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'}`}>
                         {assignedUnis.length} {assignedUnis.length === 1 ? 'university' : 'universities'}
                       </Badge>
                     </div>
