@@ -1139,8 +1139,17 @@ export default function InspectorDashboard() {
               onClick={async () => {
                 try {
                   const oldInspection = reinspectingInspection;
+                  const oldAiAnalysis = oldInspection.ai_analysis || {};
+                  const roomData = oldInspection.rooms || {};
+                  
+                  // Extract room configuration from ai_analysis first, then fallback to room data
+                  const sharingCount = oldAiAnalysis.sharing || oldAiAnalysis.numericSharing || roomData.capacity || 2;
+                  const hasAc = typeof oldAiAnalysis.hasAc === 'boolean' ? oldAiAnalysis.hasAc : (roomData.has_ac ?? false);
+                  const hostelType = oldAiAnalysis.hostelType || 'boys';
+                  const block = oldAiAnalysis.block || '';
                   
                   // Create new inspection with is_reinspection flag and parent link
+                  // Explicitly preserve all room configuration for the new inspection
                   const { data: newInspection, error } = await supabase
                     .from('inspections')
                     .insert({
@@ -1150,8 +1159,11 @@ export default function InspectorDashboard() {
                       is_reinspection: true,
                       parent_inspection_id: oldInspection.id,
                       ai_analysis: {
-                        ...oldInspection.ai_analysis,
-                        totalRoomsTarget: oldInspection.ai_analysis?.totalRoomsTarget || 1
+                        sharing: sharingCount,
+                        hasAc: hasAc,
+                        hostelType: hostelType,
+                        block: block,
+                        totalRoomsTarget: oldAiAnalysis.totalRoomsTarget || 1
                       }
                     })
                     .select()
