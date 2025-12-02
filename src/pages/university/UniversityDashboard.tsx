@@ -7,7 +7,7 @@ import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Download, AlertCircle, Calendar, CheckCircle2, Loader2, Eye, ImageIcon, Settings, Plus, Minus } from 'lucide-react';
+import { Download, AlertCircle, Calendar, CheckCircle2, Loader2, Eye, ImageIcon, Settings, Plus, Minus, History } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 import { OpeningTimelineNotification } from '@/components/admin/OpeningTimelineNotification';
+import { RoomInspectionHistory } from '@/components/inspector/RoomInspectionHistory';
 
 interface RoomIssue {
   id: string;
@@ -51,6 +52,8 @@ export default function UniversityDashboard() {
   const [newBoysRooms, setNewBoysRooms] = useState(0);
   const [newGirlsRooms, setNewGirlsRooms] = useState(0);
   const [savingTotalRooms, setSavingTotalRooms] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedRoom, setSelectedRoom] = useState<{ id: string; number: string } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -513,6 +516,20 @@ export default function UniversityDashboard() {
                     </div>
                     <div className="flex gap-2">
                       <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedRoom({ 
+                            id: inspection.room_id, 
+                            number: (inspection.rooms as any)?.room_number 
+                          });
+                          setHistoryOpen(true);
+                        }}
+                      >
+                        <History className="h-4 w-4 mr-1" />
+                        History
+                      </Button>
+                      <Button
                         variant="outline"
                         size="sm"
                         onClick={() => navigate(`/inspector/inspection/${inspection.id}/report`)}
@@ -779,6 +796,20 @@ export default function UniversityDashboard() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Room Inspection History Modal */}
+        {selectedRoom && (
+          <RoomInspectionHistory
+            open={historyOpen}
+            onClose={() => {
+              setHistoryOpen(false);
+              setSelectedRoom(null);
+            }}
+            roomId={selectedRoom.id}
+            roomNumber={selectedRoom.number}
+            universityName={university?.name || ''}
+          />
+        )}
       </div>
     </DashboardLayout>
   );
