@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { GlobalStatsCards } from "@/components/admin/GlobalStatsCards";
+import { useAuth } from "@/contexts/AuthContext";
 import { AdvancedFilters, FilterOptions } from "@/components/admin/AdvancedFilters";
 import { InspectionsTable, InspectionData } from "@/components/admin/InspectionsTable";
 import { AnalyticsCharts } from "@/components/admin/AnalyticsCharts";
@@ -33,6 +34,7 @@ interface UniversityPerformance {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { userRole } = useAuth();
   useCriticalIssueNotifications({});
   
   const [loading, setLoading] = useState(true);
@@ -388,8 +390,10 @@ export default function AdminDashboard() {
     return "text-red-600 font-bold";
   };
   
+  const dashboardTitle = userRole === 'super_admin' ? 'Super Admin Dashboard' : 'Manager Dashboard';
+  
   return (
-    <DashboardLayout title="Super Admin Dashboard">
+    <DashboardLayout title={dashboardTitle}>
       <div className="space-y-4 sm:space-y-8 px-2 sm:px-0">
         {/* Opening Timeline Notifications */}
         <OpeningTimelineNotification />
