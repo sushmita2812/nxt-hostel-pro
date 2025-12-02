@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye, UserPlus } from "lucide-react";
+import { Eye, UserPlus, ClipboardList } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpeningTimelineNotification } from "@/components/admin/OpeningTimelineNotification";
@@ -397,14 +397,25 @@ export default function AdminDashboard() {
         {/* Header Actions */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold">Dashboard Overview</h1>
-          <Button
-            onClick={() => navigate('/admin/users')}
-            className="gap-2 w-full sm:w-auto"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span className="hidden sm:inline">Manage Users</span>
-            <span className="sm:hidden">Users</span>
-          </Button>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <Button
+              onClick={() => navigate('/admin/inspector-assignments')}
+              variant="outline"
+              className="gap-2 flex-1 sm:flex-none"
+            >
+              <ClipboardList className="h-4 w-4" />
+              <span className="hidden sm:inline">Assign Inspectors</span>
+              <span className="sm:hidden">Assign</span>
+            </Button>
+            <Button
+              onClick={() => navigate('/admin/users')}
+              className="gap-2 flex-1 sm:flex-none"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span className="hidden sm:inline">Manage Users</span>
+              <span className="sm:hidden">Users</span>
+            </Button>
+          </div>
         </div>
         
         <GlobalStatsCards {...statsData} />

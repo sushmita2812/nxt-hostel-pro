@@ -121,6 +121,41 @@ export type Database = {
           },
         ]
       }
+      inspector_assignments: {
+        Row: {
+          assigned_at: string
+          assigned_by: string
+          created_at: string
+          id: string
+          inspector_id: string
+          university_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by: string
+          created_at?: string
+          id?: string
+          inspector_id: string
+          university_id: string
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string
+          created_at?: string
+          id?: string
+          inspector_id?: string
+          university_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inspector_assignments_university_id_fkey"
+            columns: ["university_id"]
+            isOneToOne: false
+            referencedRelation: "universities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       issues: {
         Row: {
           category: string
@@ -344,6 +379,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_inspector_assigned_to_university: {
+        Args: { _inspector_id: string; _university_id: string }
         Returns: boolean
       }
     }

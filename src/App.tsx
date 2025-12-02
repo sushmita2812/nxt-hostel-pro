@@ -15,6 +15,7 @@ import UniversityDetail from "./pages/admin/UniversityDetail";
 import AllUniversities from "./pages/admin/AllUniversities";
 import InspectedRooms from "./pages/admin/InspectedRooms";
 import ReadyRooms from "./pages/admin/ReadyRooms";
+import InspectorAssignments from "./pages/admin/InspectorAssignments";
 import UniversityDashboard from "./pages/university/UniversityDashboard";
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
 import ChangePassword from "./pages/ChangePassword";
@@ -100,6 +101,14 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
                   <ReadyRooms />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/inspector-assignments"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin', 'manager']}>
+                  <InspectorAssignments />
                 </ProtectedRoute>
               }
             />
