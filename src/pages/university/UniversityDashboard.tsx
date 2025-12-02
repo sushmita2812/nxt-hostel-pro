@@ -216,7 +216,7 @@ export default function UniversityDashboard() {
         })));
       }
 
-      // Fetch recent inspections
+      // Fetch recent inspections - only show latest inspection per room
       const { data: inspectionsData, error: inspError } = await supabase
         .from('inspections')
         .select(`
@@ -224,15 +224,25 @@ export default function UniversityDashboard() {
           status,
           overall_score,
           inspection_date,
+          room_id,
           rooms!inner(room_number, university_id)
         `)
         .eq('rooms.university_id', userRole.university_id)
         .in('status', ['submitted', 'approved'])
-        .order('inspection_date', { ascending: false })
-        .limit(10);
+        .order('inspection_date', { ascending: false });
 
       if (!inspError && inspectionsData) {
-        setRecentInspections(inspectionsData);
+        // Deduplicate to show only the latest inspection per room
+        const seenRooms = new Set<string>();
+        const latestInspections = inspectionsData.filter(insp => {
+          if (seenRooms.has(insp.room_id)) {
+            return false;
+          }
+          seenRooms.add(insp.room_id);
+          return true;
+        }).slice(0, 10);
+        
+        setRecentInspections(latestInspections);
       }
 
     } catch (error) {

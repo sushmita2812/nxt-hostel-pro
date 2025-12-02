@@ -133,12 +133,25 @@ export default function AdminDashboard() {
       
       const profileMap = new Map(profilesData?.map(p => [p.id, p.full_name]) || []);
       
+      // Sort inspections by date descending to get latest first
+      const sortedInspections = [...(inspectionsData || [])].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      
+      // Get unique rooms for stats (only count latest inspection per room)
+      const latestInspectionByRoom = new Map<string, any>();
+      sortedInspections.forEach(i => {
+        if (!latestInspectionByRoom.has(i.room_id) && (i.status === 'submitted' || i.status === 'approved')) {
+          latestInspectionByRoom.set(i.room_id, i);
+        }
+      });
+      const uniqueCompletedRooms = Array.from(latestInspectionByRoom.values());
+      
       // Calculate stats using separate boys and girls hostel rooms
       const totalNxtwaveRooms = uniData?.reduce((sum, u) => 
         sum + (u.nxtwave_boys_hostel_rooms || 0) + (u.nxtwave_girls_hostel_rooms || 0), 0) || 0;
-      const completedInspections = inspectionsData?.filter(i => i.status === 'submitted' || i.status === 'approved') || [];
       const criticalIssuesCount = issuesData?.filter(issue => issue.severity === 'critical').length || 0;
-      const readyRooms = completedInspections.filter(i => (i.overall_score || 0) >= 90);
+      const readyRooms = uniqueCompletedRooms.filter(i => (i.overall_score || 0) >= 90);
       
       // Calculate new universities this month
       const now = new Date();
@@ -149,75 +162,90 @@ export default function AdminDashboard() {
       
       setStatsData({
         totalUniversities: uniData?.length || 0,
-        totalInspections: completedInspections.length,
+        totalInspections: uniqueCompletedRooms.length, // Unique rooms inspected
         criticalIssues: criticalIssuesCount,
         readyRooms: readyRooms.length,
         totalRooms: totalNxtwaveRooms,
         newUniversitiesThisMonth: newThisMonth
       });
       
-      // Transform inspections for table
-      const tableData: InspectionData[] = inspectionsData?.map(i => {
-        const issues = issuesData?.filter(issue => issue.inspection_id === i.id) || [];
-        return {
-          id: i.id,
-          roomNumber: i.rooms.room_number,
-          university: i.rooms.universities.name,
-          location: i.rooms.universities.location,
-          inspectionDate: i.inspection_date,
-          inspector: {
-            id: i.inspector_id,
-            name: profileMap.get(i.inspector_id) || 'Unknown'
-          },
-          roomType: i.rooms.room_type,
-          hasAC: i.rooms.has_ac,
-          capacity: i.rooms.capacity,
-          score: i.overall_score || 0,
-          status: i.status,
-          criticalCount: issues.filter(issue => issue.severity === 'critical').length,
-          highCount: issues.filter(issue => issue.severity === 'high').length,
-          mediumCount: issues.filter(issue => issue.severity === 'medium').length,
-          lowCount: issues.filter(issue => issue.severity === 'low').length,
-          photoCount: 0,
-          videoCount: 0
-        };
-      }) || [];
+      // Transform inspections for table - only show latest inspection per room
+      const seenRooms = new Set<string>();
+      const tableData: InspectionData[] = sortedInspections
+        .filter(i => {
+          if (seenRooms.has(i.room_id)) {
+            return false;
+          }
+          seenRooms.add(i.room_id);
+          return true;
+        })
+        .map(i => {
+          const issues = issuesData?.filter(issue => issue.inspection_id === i.id) || [];
+          return {
+            id: i.id,
+            roomNumber: i.rooms.room_number,
+            roomId: i.room_id,
+            university: i.rooms.universities.name,
+            location: i.rooms.universities.location,
+            inspectionDate: i.inspection_date,
+            inspector: {
+              id: i.inspector_id,
+              name: profileMap.get(i.inspector_id) || 'Unknown'
+            },
+            roomType: i.rooms.room_type,
+            hasAC: i.rooms.has_ac,
+            capacity: i.rooms.capacity,
+            score: i.overall_score || 0,
+            status: i.status,
+            criticalCount: issues.filter(issue => issue.severity === 'critical').length,
+            highCount: issues.filter(issue => issue.severity === 'high').length,
+            mediumCount: issues.filter(issue => issue.severity === 'medium').length,
+            lowCount: issues.filter(issue => issue.severity === 'low').length,
+            photoCount: 0,
+            videoCount: 0
+          };
+        });
       
       setInspections(tableData);
       
-      // Calculate university performance using separate boys and girls hostel rooms
+      // Calculate university performance using unique rooms only
       const perfData: UniversityPerformance[] = uniData?.map(uni => {
-      const uniInspections = completedInspections.filter(i => i.rooms.universities.id === uni.id);
-      
-      // Calculate average score across all NxtWave-assigned rooms
-      // Uninspected rooms are treated as having 0 score so the university
-      // average reflects overall completion, not just inspected rooms.
-      const nxtwaveRooms = (uni.nxtwave_boys_hostel_rooms || 0) + (uni.nxtwave_girls_hostel_rooms || 0);
-      const totalPossibleScore = nxtwaveRooms * 100;
-      const totalAchievedScore = uniInspections.reduce(
-        (sum, i) => sum + (i.overall_score || 0),
-        0
-      );
-      const avgScore = totalPossibleScore > 0
-        ? Math.round((totalAchievedScore / totalPossibleScore) * 100)
-        : 0;
-      
-      const daysUntil = uni.opening_date 
-        ? Math.ceil((new Date(uni.opening_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-        : 0;
-      
-      // Use nxtwave_assigned_rooms for calculations
-      
-      return {
+        // Get unique rooms for this university
+        const uniRoomMap = new Map<string, any>();
+        sortedInspections.forEach(i => {
+          if (i.rooms.universities.id === uni.id && 
+              !uniRoomMap.has(i.room_id) && 
+              (i.status === 'submitted' || i.status === 'approved')) {
+            uniRoomMap.set(i.room_id, i);
+          }
+        });
+        const uniUniqueRooms = Array.from(uniRoomMap.values());
+        
+        // Calculate average score across unique inspected rooms
+        const nxtwaveRooms = (uni.nxtwave_boys_hostel_rooms || 0) + (uni.nxtwave_girls_hostel_rooms || 0);
+        const totalPossibleScore = nxtwaveRooms * 100;
+        const totalAchievedScore = uniUniqueRooms.reduce(
+          (sum, i) => sum + (i.overall_score || 0),
+          0
+        );
+        const avgScore = totalPossibleScore > 0
+          ? Math.round((totalAchievedScore / totalPossibleScore) * 100)
+          : 0;
+        
+        const daysUntil = uni.opening_date 
+          ? Math.ceil((new Date(uni.opening_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+          : 0;
+        
+        return {
           id: uni.id,
           name: uni.name,
           location: uni.location,
           totalRooms: nxtwaveRooms,
-          inspectedCount: uniInspections.length,
-          inspectedPercentage: nxtwaveRooms > 0 ? Math.round((uniInspections.length / nxtwaveRooms) * 100) : 0,
+          inspectedCount: uniUniqueRooms.length, // Unique rooms inspected
+          inspectedPercentage: nxtwaveRooms > 0 ? Math.round((uniUniqueRooms.length / nxtwaveRooms) * 100) : 0,
           avgScore,
-          criticalCount: uniInspections.filter(i => (i.overall_score || 0) < 70).length,
-          readyCount: uniInspections.filter(i => (i.overall_score || 0) >= 90).length,
+          criticalCount: uniUniqueRooms.filter(i => (i.overall_score || 0) < 70).length,
+          readyCount: uniUniqueRooms.filter(i => (i.overall_score || 0) >= 90).length,
           openingDate: uni.opening_date,
           daysUntilOpening: daysUntil
         };
@@ -226,7 +254,7 @@ export default function AdminDashboard() {
       setUniversityPerformance(perfData);
       
       // Calculate analytics data
-      calculateAnalytics(completedInspections, issuesData || [], perfData);
+      calculateAnalytics(uniqueCompletedRooms, issuesData || [], perfData);
       
       // Get inspector counts
       const inspectorCounts = new Map<string, number>();
