@@ -4,11 +4,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-
 export default function NewInspection() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const {
+    user
+  } = useAuth();
   const [loading, setLoading] = useState(false);
   const [universities, setUniversities] = useState<any[]>([]);
   const [selectedUniversity, setSelectedUniversity] = useState<any>(null);
@@ -24,11 +25,9 @@ export default function NewInspection() {
     hostelType: preselectedHostelType || location.state?.hostelType || '',
     totalRoomsToInspect: 1
   });
-
   useEffect(() => {
     fetchUniversities();
   }, []);
-
   useEffect(() => {
     if (formData.universityId) {
       const uni = universities.find(u => u.id === formData.universityId);
@@ -37,55 +36,39 @@ export default function NewInspection() {
       setSelectedUniversity(null);
     }
   }, [formData.universityId, universities]);
-
   const fetchUniversities = async () => {
-    const { data, error } = await supabase
-      .from('universities')
-      .select('*')
-      .order('name');
-    
+    const {
+      data,
+      error
+    } = await supabase.from('universities').select('*').order('name');
     if (error) {
       toast.error('Failed to load universities');
       return;
     }
-    
     setUniversities(data || []);
   };
-
   const getRoomType = () => {
     if (!formData.sharing || formData.hasAC === null) return null;
     return `${formData.sharing}-Sharing ${formData.hasAC ? 'AC' : 'Non-AC'}`;
   };
-
   const isFormComplete = () => {
-    return formData.universityId && 
-           formData.roomNumber && 
-           formData.block && 
-           formData.sharing !== null && 
-           formData.hasAC !== null && 
-           formData.hostelType;
+    return formData.universityId && formData.roomNumber && formData.block && formData.sharing !== null && formData.hasAC !== null && formData.hostelType;
   };
-
   const handleStartInspection = async () => {
     if (!isFormComplete()) {
       toast.error('Please fill all required fields');
       return;
     }
-
     setLoading(true);
-    
     try {
       // Check if room exists
-      const { data: existingRoom } = await supabase
-        .from('rooms')
-        .select('id')
-        .eq('university_id', formData.universityId)
-        .eq('room_number', formData.roomNumber)
-        .single();
-
+      const {
+        data: existingRoom
+      } = await supabase.from('rooms').select('id').eq('university_id', formData.universityId).eq('room_number', formData.roomNumber).single();
       let roomId = existingRoom?.id;
-
-      const roomTypeMap: { [key: string]: string } = {
+      const roomTypeMap: {
+        [key: string]: string;
+      } = {
         '1-true': '2_sharing_ac',
         '1-false': '2_sharing_non_ac',
         '2-true': '2_sharing_ac',
@@ -95,66 +78,57 @@ export default function NewInspection() {
         '4-true': '4_sharing_ac',
         '4-false': '4_sharing_non_ac'
       };
-      
       const roomTypeKey = `${formData.sharing}-${formData.hasAC}`;
       const roomType = roomTypeMap[roomTypeKey] || '2_sharing_non_ac';
-      
       if (!roomId) {
         // Create new room with proper room_type format
-        const { data: newRoom, error: roomError } = await supabase
-          .from('rooms')
-          .insert({
-            university_id: formData.universityId,
-            room_number: formData.roomNumber,
-            room_type: roomType as any,
-            floor: formData.floor ? parseInt(formData.floor) : 1,
-            capacity: formData.sharing || 1,
-            price_per_semester: 0,
-            has_ac: formData.hasAC || false,
-            current_status: 'pending'
-          })
-          .select('id')
-          .single();
-
+        const {
+          data: newRoom,
+          error: roomError
+        } = await supabase.from('rooms').insert({
+          university_id: formData.universityId,
+          room_number: formData.roomNumber,
+          room_type: roomType as any,
+          floor: formData.floor ? parseInt(formData.floor) : 1,
+          capacity: formData.sharing || 1,
+          price_per_semester: 0,
+          has_ac: formData.hasAC || false,
+          current_status: 'pending'
+        }).select('id').single();
         if (roomError) throw roomError;
         roomId = newRoom.id;
       } else {
         // Update existing room to match current inspection configuration
-        const { error: roomUpdateError } = await supabase
-          .from('rooms')
-          .update({
-            room_type: roomType as any,
-            floor: formData.floor ? parseInt(formData.floor) : 1,
-            capacity: formData.sharing || 1,
-            has_ac: formData.hasAC || false,
-          })
-          .eq('id', roomId);
-
+        const {
+          error: roomUpdateError
+        } = await supabase.from('rooms').update({
+          room_type: roomType as any,
+          floor: formData.floor ? parseInt(formData.floor) : 1,
+          capacity: formData.sharing || 1,
+          has_ac: formData.hasAC || false
+        }).eq('id', roomId);
         if (roomUpdateError) throw roomUpdateError;
       }
 
       // Create inspection with total rooms target and exact room configuration for this inspection
-      const { data: inspection, error: inspError } = await supabase
-        .from('inspections')
-        .insert({
-          inspector_id: user?.id,
-          room_id: roomId,
-          status: 'draft',
-          manual_checklist: [],
-          ai_analysis: {
-            totalRoomsTarget: formData.totalRoomsToInspect,
-            hostelType: formData.hostelType,
-            block: formData.block,
-            // Persist the inspector's selected configuration so AI uses this, not any legacy room data
-            sharing: formData.sharing,
-            hasAc: formData.hasAC,
-          }
-        })
-        .select()
-        .single();
-
+      const {
+        data: inspection,
+        error: inspError
+      } = await supabase.from('inspections').insert({
+        inspector_id: user?.id,
+        room_id: roomId,
+        status: 'draft',
+        manual_checklist: [],
+        ai_analysis: {
+          totalRoomsTarget: formData.totalRoomsToInspect,
+          hostelType: formData.hostelType,
+          block: formData.block,
+          // Persist the inspector's selected configuration so AI uses this, not any legacy room data
+          sharing: formData.sharing,
+          hasAc: formData.hasAC
+        }
+      }).select().single();
       if (inspError) throw inspError;
-
       toast.success('Inspection started!');
       navigate(`/inspector/inspection/${inspection.id}/session`);
     } catch (error: any) {
@@ -169,7 +143,7 @@ export default function NewInspection() {
   const getRoomCountOptions = () => {
     const maxRooms = selectedUniversity?.total_rooms || 100;
     const options = [];
-    
+
     // Add common increments
     const increments = [1, 5, 10, 20, 50, 100];
     for (const inc of increments) {
@@ -177,24 +151,18 @@ export default function NewInspection() {
         options.push(inc);
       }
     }
-    
+
     // Add max rooms if not already included
     if (maxRooms > 100 && !options.includes(maxRooms)) {
       options.push(maxRooms);
     }
-    
     return [...new Set(options)].sort((a, b) => a - b);
   };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 to-primary/10 py-8 px-4">
+  return <div className="min-h-screen bg-gradient-to-br from-primary/5 to-primary/10 py-8 px-4">
       <div className="max-w-4xl mx-auto">
         
         {/* Back Button */}
-        <button
-          onClick={() => navigate('/inspector/dashboard')}
-          className="mb-6 px-4 py-2 bg-card text-foreground rounded-lg hover:bg-muted font-semibold flex items-center gap-2 shadow-md border"
-        >
+        <button onClick={() => navigate('/inspector/dashboard')} className="mb-6 px-4 py-2 bg-card text-foreground rounded-lg hover:bg-muted font-semibold flex items-center gap-2 shadow-md border">
           ← Back to Dashboard
         </button>
 
@@ -210,30 +178,23 @@ export default function NewInspection() {
           <div className="space-y-6">
             
             {/* University Selection - Only show if not preselected */}
-            {!preselectedUniversityId && (
-              <div>
+            {!preselectedUniversityId && <div>
                 <label className="block text-sm font-bold text-foreground mb-2">
                   Select University *
                 </label>
-                <select
-                  value={formData.universityId}
-                  onChange={(e) => setFormData({...formData, universityId: e.target.value})}
-                  required
-                  className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-lg bg-background text-foreground"
-                >
+                <select value={formData.universityId} onChange={e => setFormData({
+              ...formData,
+              universityId: e.target.value
+            })} required className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-lg bg-background text-foreground">
                   <option value="">-- Choose University --</option>
-                  {universities.map(uni => (
-                    <option key={uni.id} value={uni.id}>
+                  {universities.map(uni => <option key={uni.id} value={uni.id}>
                       {uni.name} - {uni.location} ({uni.total_rooms || 0} rooms)
-                    </option>
-                  ))}
+                    </option>)}
                 </select>
-              </div>
-            )}
+              </div>}
 
             {/* Show selected university if preselected */}
-            {preselectedUniversityId && selectedUniversity && (
-              <div className="bg-primary/10 border-2 border-primary/30 rounded-xl p-4">
+            {preselectedUniversityId && selectedUniversity && <div className="bg-primary/10 border-2 border-primary/30 rounded-xl p-4">
                 <div className="flex items-center gap-3">
                   <div className="text-3xl">🏛️</div>
                   <div>
@@ -244,17 +205,14 @@ export default function NewInspection() {
                     <div className="text-sm text-muted-foreground">📍 {selectedUniversity.location}</div>
                   </div>
                 </div>
-              </div>
-            )}
+              </div>}
 
             {/* Hostel Type - controlled by dashboard when preselected */}
-            {selectedUniversity && (
-              <div>
+            {selectedUniversity && <div>
                 <label className="block text-sm font-bold text-foreground mb-3">
                   Hostel Type *
                 </label>
-                {preselectedHostelType ? (
-                  <div className="bg-primary/10 border-2 border-primary/30 rounded-xl p-4 flex items-center justify-between">
+                {preselectedHostelType ? <div className="bg-primary/10 border-2 border-primary/30 rounded-xl p-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="text-2xl">
                         {formData.hostelType === 'boys' ? '👨' : '👩'}
@@ -269,50 +227,30 @@ export default function NewInspection() {
                     <span className="text-xs text-muted-foreground">
                       Change hostel from the inspector dashboard card if needed.
                     </span>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setFormData({...formData, hostelType: 'boys'})}
-                      className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                        formData.hostelType === 'boys'
-                          ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                      }`}
-                    >
+                  </div> : <div className="grid grid-cols-2 gap-3">
+                    <button type="button" onClick={() => setFormData({
+                ...formData,
+                hostelType: 'boys'
+              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.hostelType === 'boys' ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
                       👨 Boys Hostel
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({...formData, hostelType: 'girls'})}
-                      className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                        formData.hostelType === 'girls'
-                          ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                      }`}
-                    >
+                    <button type="button" onClick={() => setFormData({
+                ...formData,
+                hostelType: 'girls'
+              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.hostelType === 'girls' ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
                       👩 Girls Hostel
                     </button>
-                  </div>
-                )}
-              </div>
-            )}
+                  </div>}
+              </div>}
 
 
             {/* Room Number */}
             <div>
-              <label className="block text-sm font-bold text-foreground mb-2">
-                Starting Room Number *
-              </label>
-              <input
-                type="text"
-                value={formData.roomNumber}
-                onChange={(e) => setFormData({...formData, roomNumber: e.target.value})}
-                placeholder="e.g., 401, A-301, B-205"
-                required
-                className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
-              />
+              <label className="block text-sm font-bold text-foreground mb-2">Room Number *</label>
+              <input type="text" value={formData.roomNumber} onChange={e => setFormData({
+              ...formData,
+              roomNumber: e.target.value
+            })} placeholder="e.g., 401, A-301, B-205" required className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground" />
             </div>
 
             {/* Building/Block Name & Floor */}
@@ -321,25 +259,17 @@ export default function NewInspection() {
                 <label className="block text-sm font-bold text-foreground mb-2">
                   Building/Block Name *
                 </label>
-                <input
-                  type="text"
-                  value={formData.block}
-                  onChange={(e) => setFormData({...formData, block: e.target.value})}
-                  placeholder="e.g., Block A, Main Building"
-                  required
-                  className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
-                />
+                <input type="text" value={formData.block} onChange={e => setFormData({
+                ...formData,
+                block: e.target.value
+              })} placeholder="e.g., Block A, Main Building" required className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground" />
               </div>
               <div>
                 <label className="block text-sm font-bold text-foreground mb-2">Floor *</label>
-                <input
-                  type="number"
-                  value={formData.floor}
-                  onChange={(e) => setFormData({...formData, floor: e.target.value})}
-                  placeholder="e.g., 1, 2, 3"
-                  required
-                  className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground"
-                />
+                <input type="number" value={formData.floor} onChange={e => setFormData({
+                ...formData,
+                floor: e.target.value
+              })} placeholder="e.g., 1, 2, 3" required className="w-full px-4 py-3 border-2 border-border rounded-lg focus:ring-2 focus:ring-primary text-lg bg-background text-foreground" />
               </div>
             </div>
 
@@ -349,20 +279,12 @@ export default function NewInspection() {
                 Number of Sharing *
               </label>
               <div className="grid grid-cols-4 gap-3">
-                {[1, 2, 3, 4].map(num => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setFormData({...formData, sharing: num})}
-                    className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                      formData.sharing === num
-                        ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
-                  >
+                {[1, 2, 3, 4].map(num => <button key={num} type="button" onClick={() => setFormData({
+                ...formData,
+                sharing: num
+              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.sharing === num ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
                     {num}-Sharing
-                  </button>
-                ))}
+                  </button>)}
               </div>
             </div>
 
@@ -372,34 +294,23 @@ export default function NewInspection() {
                 Air Conditioning *
               </label>
               <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setFormData({...formData, hasAC: true})}
-                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                    formData.hasAC === true
-                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
+                <button type="button" onClick={() => setFormData({
+                ...formData,
+                hasAC: true
+              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.hasAC === true ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
                   ❄️ AC Room
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData({...formData, hasAC: false})}
-                  className={`py-4 rounded-lg font-bold text-lg transition-all ${
-                    formData.hasAC === false
-                      ? 'bg-primary text-primary-foreground shadow-lg scale-105'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
+                <button type="button" onClick={() => setFormData({
+                ...formData,
+                hasAC: false
+              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.hasAC === false ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
                   🌀 Non-AC
                 </button>
               </div>
             </div>
 
             {/* Room Info Card */}
-            {isFormComplete() && (
-              <div className="bg-primary/5 border-2 border-primary/20 rounded-xl p-6">
+            {isFormComplete() && <div className="bg-primary/5 border-2 border-primary/20 rounded-xl p-6">
                 <h3 className="font-bold text-foreground mb-3">📋 Inspection Configuration Preview</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
@@ -432,20 +343,11 @@ export default function NewInspection() {
                     Score will be calculated out of {formData.totalRoomsToInspect} rooms
                   </p>
                 </div>
-              </div>
-            )}
+              </div>}
 
             {/* Start Button */}
-            <Button
-              onClick={handleStartInspection}
-              disabled={!isFormComplete() || loading}
-              className="w-full py-6 text-xl font-bold shadow-xl disabled:opacity-50"
-            >
-              {loading ? (
-                <>⏳ Starting Inspection...</>
-              ) : (
-                <>📹 Start AI Video Inspection</>
-              )}
+            <Button onClick={handleStartInspection} disabled={!isFormComplete() || loading} className="w-full py-6 text-xl font-bold shadow-xl disabled:opacity-50">
+              {loading ? <>⏳ Starting Inspection...</> : <>📹 Start AI Video Inspection</>}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
@@ -473,6 +375,5 @@ export default function NewInspection() {
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>;
 }
