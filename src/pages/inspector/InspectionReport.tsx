@@ -80,7 +80,6 @@ export default function InspectionReport() {
   const [issues, setIssues] = useState<any[]>([]);
   const [media, setMedia] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pastInspections, setPastInspections] = useState<any[]>([]);
 
   useEffect(() => {
     if (inspectionId) {
@@ -110,31 +109,6 @@ export default function InspectionReport() {
       if (inspError) throw inspError;
 
       setInspection(inspData);
-
-      // Fetch past inspections for the same room (for reinspection comparison)
-      if (inspData.rooms?.id) {
-        const { data: pastData } = await supabase
-          .from('inspections')
-          .select(`
-            *,
-            rooms (room_number, universities (name))
-          `)
-          .eq('room_id', inspData.rooms.id)
-          .neq('id', inspectionId)
-          .order('inspection_date', { ascending: false });
-
-        if (pastData && pastData.length > 0) {
-          // Fetch issues for each past inspection
-          const pastWithIssues = await Promise.all(pastData.map(async (pi) => {
-            const { data: pastIssues } = await supabase
-              .from('issues')
-              .select('*')
-              .eq('inspection_id', pi.id);
-            return { ...pi, issues: pastIssues || [] };
-          }));
-          setPastInspections(pastWithIssues);
-        }
-      }
 
       // Fetch all media from inspection_media table
       const { data: mediaData, error: mediaError } = await supabase
@@ -205,8 +179,11 @@ export default function InspectionReport() {
   // Get media from chat history
   const chatMedia = chatHistory.filter(m => m.mediaUrl);
 
-  const displayRoomType = (aiAnalysis as any)?.roomType ||
-    inspection.rooms?.room_type?.replace(/_/g, ' ');
+  // Build display room type from ai_analysis config (inspector's selection) or fallback to room data
+  const aiConfig = aiAnalysis as any;
+  const sharingCount = aiConfig?.sharing || inspection.rooms?.capacity || 2;
+  const hasAc = aiConfig?.hasAc ?? inspection.rooms?.has_ac ?? false;
+  const displayRoomType = `${sharingCount}-Sharing ${hasAc ? 'AC' : 'Non-AC'}`;
 
   const getSeverityBadge = (severity: string) => {
     const colors: Record<string, string> = {
@@ -340,7 +317,7 @@ export default function InspectionReport() {
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-muted-foreground">Type:</span>
-                  <Badge variant="outline" className="text-xs">{inspection.rooms?.room_type?.replace(/_/g, ' ')}</Badge>
+                  <Badge variant="outline" className="text-xs">{displayRoomType}</Badge>
                 </div>
                 {aiAnalysis.hostelType && (
                   <div className="flex items-center gap-2 flex-wrap">
@@ -359,152 +336,6 @@ export default function InspectionReport() {
           </CardContent>
         </Card>
 
-        {/* Reinspection History Comparison */}
-        {pastInspections.length > 0 && (
-          <Card className="border-2 border-blue-200 dark:border-blue-800">
-            <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30">
-              <CardTitle className="flex items-center gap-2">
-                📊 Inspection History Comparison
-                <Badge variant="secondary">{pastInspections.length + 1} inspections</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-6">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b-2">
-                      <th className="text-left p-2 font-semibold">Date</th>
-                      <th className="text-center p-2 font-semibold">Score</th>
-                      <th className="text-center p-2 font-semibold">Critical</th>
-                      <th className="text-center p-2 font-semibold">High</th>
-                      <th className="text-center p-2 font-semibold">Medium</th>
-                      <th className="text-center p-2 font-semibold">Low</th>
-                      <th className="text-center p-2 font-semibold">Status</th>
-                      <th className="text-center p-2 font-semibold">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {/* Current inspection */}
-                    <tr className="bg-green-50 dark:bg-green-950/20 border-b">
-                      <td className="p-2">
-                        <div className="flex items-center gap-2">
-                          <Badge className="bg-green-500 text-white text-xs">Current</Badge>
-                          <span className="text-xs sm:text-sm">
-                            {new Date(inspection.inspection_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="text-center p-2">
-                        <span className={`font-bold text-lg ${score >= 90 ? 'text-green-600' : score >= 70 ? 'text-yellow-600' : 'text-red-600'}`}>
-                          {score}%
-                        </span>
-                      </td>
-                      <td className="text-center p-2"><Badge variant="destructive">{criticalIssues.length}</Badge></td>
-                      <td className="text-center p-2"><Badge variant="default">{highIssues.length}</Badge></td>
-                      <td className="text-center p-2"><Badge variant="secondary">{mediumIssues.length}</Badge></td>
-                      <td className="text-center p-2"><Badge variant="outline">{lowIssues.length}</Badge></td>
-                      <td className="text-center p-2"><Badge className="bg-green-100 text-green-700">{inspection.status}</Badge></td>
-                      <td className="text-center p-2">-</td>
-                    </tr>
-                    
-                    {/* Past inspections */}
-                    {pastInspections.map((pi, idx) => {
-                      const piCritical = pi.issues?.filter((i: any) => i.severity === 'critical').length || 0;
-                      const piHigh = pi.issues?.filter((i: any) => i.severity === 'high').length || 0;
-                      const piMedium = pi.issues?.filter((i: any) => i.severity === 'medium').length || 0;
-                      const piLow = pi.issues?.filter((i: any) => i.severity === 'low').length || 0;
-                      const piScore = pi.overall_score || 0;
-                      const scoreImprovement = score - piScore;
-                      
-                      return (
-                        <tr key={pi.id} className={`border-b hover:bg-muted/50 ${idx === 0 ? 'bg-amber-50/50 dark:bg-amber-950/10' : ''}`}>
-                          <td className="p-2">
-                            <div className="flex items-center gap-2">
-                              {idx === 0 && <Badge variant="outline" className="text-xs">Previous</Badge>}
-                              <span className="text-xs sm:text-sm">
-                                {new Date(pi.inspection_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="text-center p-2">
-                            <div className="flex flex-col items-center">
-                              <span className={`font-bold ${piScore >= 90 ? 'text-green-600' : piScore >= 70 ? 'text-yellow-600' : 'text-red-600'}`}>
-                                {piScore}%
-                              </span>
-                              {scoreImprovement !== 0 && (
-                                <span className={`text-xs ${scoreImprovement > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                  {scoreImprovement > 0 ? '↑' : '↓'} {Math.abs(scoreImprovement)}%
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="text-center p-2">
-                            <div className="flex flex-col items-center">
-                              <span>{piCritical}</span>
-                              {criticalIssues.length !== piCritical && (
-                                <span className={`text-xs ${criticalIssues.length < piCritical ? 'text-green-500' : 'text-red-500'}`}>
-                                  {criticalIssues.length < piCritical ? '↓' : '↑'} {Math.abs(criticalIssues.length - piCritical)}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="text-center p-2">{piHigh}</td>
-                          <td className="text-center p-2">{piMedium}</td>
-                          <td className="text-center p-2">{piLow}</td>
-                          <td className="text-center p-2"><Badge variant="outline">{pi.status}</Badge></td>
-                          <td className="text-center p-2">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              onClick={() => navigate(`/inspector/report/${pi.id}`)}
-                              className="text-xs"
-                            >
-                              View
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              
-              {/* Improvement Summary */}
-              {pastInspections.length > 0 && (
-                <div className="mt-4 p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 rounded-lg border border-green-200 dark:border-green-800">
-                  <h4 className="font-semibold text-green-800 dark:text-green-200 mb-2 flex items-center gap-2">
-                    📈 Progress Summary
-                  </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-                    <div>
-                      <p className="text-muted-foreground">Score Change</p>
-                      <p className={`font-bold text-lg ${score - (pastInspections[0]?.overall_score || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {score - (pastInspections[0]?.overall_score || 0) >= 0 ? '+' : ''}{score - (pastInspections[0]?.overall_score || 0)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Critical Fixed</p>
-                      <p className={`font-bold text-lg ${(pastInspections[0]?.issues?.filter((i: any) => i.severity === 'critical').length || 0) - criticalIssues.length >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {(pastInspections[0]?.issues?.filter((i: any) => i.severity === 'critical').length || 0) - criticalIssues.length >= 0 ? '-' : '+'}
-                        {Math.abs((pastInspections[0]?.issues?.filter((i: any) => i.severity === 'critical').length || 0) - criticalIssues.length)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Total Inspections</p>
-                      <p className="font-bold text-lg text-blue-600">{pastInspections.length + 1}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">First Inspection</p>
-                      <p className="font-bold text-sm text-muted-foreground">
-                        {new Date(pastInspections[pastInspections.length - 1]?.inspection_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
 
         {/* Executive Summary */}
         {aiAnalysis.executiveSummary && (

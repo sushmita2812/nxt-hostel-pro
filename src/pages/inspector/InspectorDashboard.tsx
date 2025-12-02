@@ -7,9 +7,10 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Settings, Minus, Plus, Calendar, Trash2, RotateCcw } from 'lucide-react';
+import { Settings, Minus, Plus, Calendar, Trash2, RotateCcw, History } from 'lucide-react';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 import { OpeningTimelineNotification } from '@/components/admin/OpeningTimelineNotification';
+import { RoomInspectionHistory } from '@/components/inspector/RoomInspectionHistory';
 
 interface UniversityAssignment {
   id: string;
@@ -44,6 +45,7 @@ export default function InspectorDashboard() {
   const [newOpeningDate, setNewOpeningDate] = useState('');
   const [deletingInspection, setDeletingInspection] = useState<string | null>(null);
   const [reinspectingInspection, setReinspectingInspection] = useState<any | null>(null);
+  const [historyRoom, setHistoryRoom] = useState<{ roomId: string; roomNumber: string; universityName: string } | null>(null);
   const itemsPerPage = 10;
 
   useEffect(() => {
@@ -804,7 +806,7 @@ export default function InspectorDashboard() {
                           </div>
                         </td>
                          <td className="px-6 py-4">
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 flex-wrap">
                             {inspection.status === 'draft' ? (
                               <button
                                 onClick={() => navigate(`/inspector/inspection/${inspection.id}/session`)}
@@ -818,7 +820,7 @@ export default function InspectorDashboard() {
                                   onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
                                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-sm transition-colors"
                                 >
-                                  View Details
+                                  View
                                 </button>
                                 <button
                                   onClick={() => setReinspectingInspection(inspection)}
@@ -826,10 +828,20 @@ export default function InspectorDashboard() {
                                   title="Reinspect this room"
                                 >
                                   <RotateCcw className="w-4 h-4" />
-                                  Reinspect
                                 </button>
                               </>
                             )}
+                            <button
+                              onClick={() => setHistoryRoom({
+                                roomId: inspection.room_id,
+                                roomNumber: inspection.room_number,
+                                universityName: inspection.university_name
+                              })}
+                              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
+                              title="View room history"
+                            >
+                              <History className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => setDeletingInspection(inspection.id)}
                               className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
@@ -931,17 +943,27 @@ export default function InspectorDashboard() {
                               onClick={() => navigate(`/inspector/inspection/${inspection.id}`)}
                               className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold text-xs transition-colors"
                             >
-                              View Details
+                              View
                             </button>
                             <button
                               onClick={() => setReinspectingInspection(inspection)}
-                              className="flex-1 px-3 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
+                              className="px-3 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
                             >
                               <RotateCcw className="w-3 h-3" />
-                              Reinspect
                             </button>
                           </>
                         )}
+                        <button
+                          onClick={() => setHistoryRoom({
+                            roomId: inspection.room_id,
+                            roomNumber: inspection.room_number,
+                            universityName: inspection.university_name
+                          })}
+                          className="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
+                          title="View room history"
+                        >
+                          <History className="w-3 h-3" />
+                        </button>
                         <button
                           onClick={() => setDeletingInspection(inspection.id)}
                           className="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
@@ -1381,6 +1403,17 @@ export default function InspectorDashboard() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Room Inspection History Dialog */}
+      {historyRoom && (
+        <RoomInspectionHistory
+          open={!!historyRoom}
+          onClose={() => setHistoryRoom(null)}
+          roomId={historyRoom.roomId}
+          roomNumber={historyRoom.roomNumber}
+          universityName={historyRoom.universityName}
+        />
+      )}
     </div>
   );
 }
