@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import PreInspectionInstructions from "./PreInspectionInstructions";
 import VideoRecorder from "@/components/inspection/VideoRecorder";
 import AIAnalysisScreen from "@/components/inspection/AIAnalysisScreen";
@@ -592,6 +593,22 @@ export default function InspectionSession() {
     );
   }
 
+  const handleBackToConfig = () => {
+    // Navigate back to new inspection with pre-filled data
+    const aiData = (inspection.ai_analysis as any) || {};
+    navigate('/inspector/inspect/new', {
+      state: {
+        universityId: inspection.rooms?.universities?.id,
+        hostelType: aiData.hostelType || roomConfig.hostelType,
+        roomNumber: roomConfig.roomNumber,
+        block: aiData.block,
+        floor: roomConfig.floor,
+        sharing: roomConfig.capacity,
+        hasAC: roomConfig.hasAc,
+      }
+    });
+  };
+
   if (!inspection || !roomConfig) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -603,10 +620,21 @@ export default function InspectionSession() {
   return (
     <>
       {currentStep === 'instructions' && (
-        <PreInspectionInstructions
-          roomConfig={roomConfig}
-          onStartRecording={() => setCurrentStep('recording')}
-        />
+        <>
+          <div className="p-4 bg-background">
+            <Button
+              onClick={handleBackToConfig}
+              variant="outline"
+              className="mb-2"
+            >
+              ← Back to Configuration
+            </Button>
+          </div>
+          <PreInspectionInstructions
+            roomConfig={roomConfig}
+            onStartRecording={() => setCurrentStep('recording')}
+          />
+        </>
       )}
 
       {currentStep === 'recording' && (

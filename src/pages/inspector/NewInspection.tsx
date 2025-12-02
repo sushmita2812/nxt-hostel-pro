@@ -15,13 +15,13 @@ export default function NewInspection() {
   const preselectedUniversityId = location.state?.universityId;
   const preselectedHostelType = location.state?.hostelType || '';
   const [formData, setFormData] = useState({
-    universityId: preselectedUniversityId || '',
-    roomNumber: '',
-    block: '',
-    floor: '',
-    sharing: null as number | null,
-    hasAC: null as boolean | null,
-    hostelType: preselectedHostelType,
+    universityId: preselectedUniversityId || location.state?.universityId || '',
+    roomNumber: location.state?.roomNumber || '',
+    block: location.state?.block || '',
+    floor: location.state?.floor || '',
+    sharing: location.state?.sharing || null as number | null,
+    hasAC: location.state?.hasAC ?? null as boolean | null,
+    hostelType: preselectedHostelType || location.state?.hostelType || '',
     totalRoomsToInspect: 1
   });
 
@@ -407,7 +407,7 @@ export default function NewInspection() {
                     <span className="font-bold text-foreground">{selectedUniversity?.name}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Starting Room:</span>
+                    <span className="text-muted-foreground">Room Number:</span>
                     <span className="font-bold text-foreground">{formData.roomNumber}</span>
                   </div>
                   <div className="flex justify-between">
@@ -415,7 +415,7 @@ export default function NewInspection() {
                     <span className="font-bold text-foreground">{getRoomType()}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Hostel:</span>
+                    <span className="text-muted-foreground">Gender:</span>
                     <span className="font-bold text-foreground">{formData.hostelType === 'boys' ? '👨 Boys' : '👩 Girls'}</span>
                   </div>
                   <div className="flex justify-between">
