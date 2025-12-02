@@ -40,7 +40,7 @@ export default function InspectorAssignments() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [selectedInspector, setSelectedInspector] = useState<string>('');
-  const [selectedUniversity, setSelectedUniversity] = useState<string>('');
+  const [selectedUniversities, setSelectedUniversities] = useState<string[]>([]);
 
   useEffect(() => {
     fetchData();
@@ -114,50 +114,60 @@ export default function InspectorAssignments() {
   };
 
   const handleAssign = async () => {
-    if (!selectedInspector || !selectedUniversity) {
-      toast.error('Please select both an inspector and a university');
+    if (!selectedInspector || selectedUniversities.length === 0) {
+      toast.error('Please select an inspector and at least one university');
       return;
     }
 
-    // Check if assignment already exists
-    const existingAssignment = assignments.find(
-      a => a.inspector_id === selectedInspector && a.university_id === selectedUniversity
-    );
+    // Filter out universities that are already assigned
+    const newUniversityIds = selectedUniversities.filter(uniId => {
+      const existingAssignment = assignments.find(
+        a => a.inspector_id === selectedInspector && a.university_id === uniId
+      );
+      return !existingAssignment;
+    });
 
-    if (existingAssignment) {
-      toast.error('This inspector is already assigned to this university');
+    if (newUniversityIds.length === 0) {
+      toast.error('This inspector is already assigned to all selected universities');
       return;
     }
 
     try {
       setSaving(true);
+      const currentUser = (await supabase.auth.getUser()).data.user?.id;
+      
+      const insertData = newUniversityIds.map(uniId => ({
+        inspector_id: selectedInspector,
+        university_id: uniId,
+        assigned_by: currentUser
+      }));
 
       const { data, error } = await supabase
         .from('inspector_assignments')
-        .insert({
-          inspector_id: selectedInspector,
-          university_id: selectedUniversity,
-          assigned_by: (await supabase.auth.getUser()).data.user?.id
-        })
-        .select()
-        .single();
+        .insert(insertData)
+        .select();
 
       if (error) throw error;
 
       const inspector = inspectors.find(i => i.user_id === selectedInspector);
-      const university = universities.find(u => u.id === selectedUniversity);
+      
+      const newAssignments = (data || []).map(d => {
+        const university = universities.find(u => u.id === d.university_id);
+        return {
+          ...d,
+          inspector_email: inspector?.email,
+          inspector_name: inspector?.full_name,
+          university_name: university?.name,
+          university_location: university?.location
+        };
+      });
 
-      setAssignments(prev => [...prev, {
-        ...data,
-        inspector_email: inspector?.email,
-        inspector_name: inspector?.full_name,
-        university_name: university?.name,
-        university_location: university?.location
-      }]);
+      setAssignments(prev => [...prev, ...newAssignments]);
 
-      toast.success(`${inspector?.full_name} assigned to ${university?.name}`);
+      const uniNames = newUniversityIds.map(id => universities.find(u => u.id === id)?.name).join(', ');
+      toast.success(`${inspector?.full_name} assigned to ${newUniversityIds.length} ${newUniversityIds.length === 1 ? 'university' : 'universities'}`);
       setSelectedInspector('');
-      setSelectedUniversity('');
+      setSelectedUniversities([]);
 
     } catch (error: any) {
       console.error('Error creating assignment:', error);
@@ -265,30 +275,59 @@ export default function InspectorAssignments() {
 
               <div className="flex-1">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Select University
+                  Select Universities (Multiple)
                 </label>
-                <Select value={selectedUniversity} onValueChange={setSelectedUniversity}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a university" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {universities.map(university => (
-                      <SelectItem key={university.id} value={university.id}>
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-4 w-4" />
-                          <span>{university.name}</span>
-                          <span className="text-gray-500 text-xs">({university.location})</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="border rounded-md p-3 max-h-48 overflow-y-auto bg-white space-y-2">
+                  {universities.map(university => {
+                    const isSelected = selectedUniversities.includes(university.id);
+                    const isAlreadyAssigned = assignments.some(
+                      a => a.inspector_id === selectedInspector && a.university_id === university.id
+                    );
+                    return (
+                      <label
+                        key={university.id}
+                        className={`flex items-center gap-2 p-2 rounded cursor-pointer transition-colors ${
+                          isAlreadyAssigned 
+                            ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
+                            : isSelected 
+                              ? 'bg-blue-50 border border-blue-200' 
+                              : 'hover:bg-gray-50'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={isAlreadyAssigned}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedUniversities(prev => [...prev, university.id]);
+                            } else {
+                              setSelectedUniversities(prev => prev.filter(id => id !== university.id));
+                            }
+                          }}
+                          className="h-4 w-4 text-blue-600 rounded"
+                        />
+                        <Building2 className="h-4 w-4 flex-shrink-0" />
+                        <span className="text-sm">{university.name}</span>
+                        <span className="text-xs text-gray-500">({university.location})</span>
+                        {isAlreadyAssigned && (
+                          <Badge variant="secondary" className="ml-auto text-xs">Already assigned</Badge>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+                {selectedUniversities.length > 0 && (
+                  <p className="text-sm text-blue-600 mt-2">
+                    {selectedUniversities.length} {selectedUniversities.length === 1 ? 'university' : 'universities'} selected
+                  </p>
+                )}
               </div>
 
               <div className="flex items-end">
                 <Button
                   onClick={handleAssign}
-                  disabled={saving || !selectedInspector || !selectedUniversity}
+                  disabled={saving || !selectedInspector || selectedUniversities.length === 0}
                   className="w-full sm:w-auto"
                 >
                   {saving ? (
@@ -296,7 +335,7 @@ export default function InspectorAssignments() {
                   ) : (
                     <UserPlus className="h-4 w-4 mr-2" />
                   )}
-                  Assign
+                  Assign ({selectedUniversities.length})
                 </Button>
               </div>
             </div>
