@@ -358,8 +358,8 @@ export default function InspectorDashboard() {
 
   // Calculate totals across all universities (using both boys and girls hostel rooms)
   const totalAssigned = universities.reduce((sum, u) => sum + u.nxtwave_boys_hostel_rooms + u.nxtwave_girls_hostel_rooms, 0);
-  const totalCompleted = universities.reduce((sum, u) => sum + u.completed_rooms, 0);
-  const pendingRooms = totalAssigned - totalCompleted;
+  const totalCompleted = Math.min(universities.reduce((sum, u) => sum + u.completed_rooms, 0), totalAssigned);
+  const pendingRooms = Math.max(0, totalAssigned - totalCompleted);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('en-IN', {
@@ -376,8 +376,26 @@ export default function InspectorDashboard() {
     });
   };
 
-  const progressPercent = totalAssigned > 0 ? Math.round((totalCompleted / totalAssigned) * 100) : 0;
-  const estimatedTimeLeft = avgTimePerRoom > 0 ? `${Math.round(pendingRooms * avgTimePerRoom)} min` : 'N/A';
+  const progressPercent = totalAssigned > 0 ? Math.min(100, Math.round((totalCompleted / totalAssigned) * 100)) : 0;
+  const estimatedTimeLeft = avgTimePerRoom > 0 && pendingRooms > 0 ? `${Math.round(pendingRooms * avgTimePerRoom)} min` : 'N/A';
+
+  // Handler to check if hostel type is fully inspected before navigating
+  const handleStartInspection = (uni: UniversityAssignment, hostelType: 'boys' | 'girls') => {
+    const assignedRooms = hostelType === 'boys' ? uni.nxtwave_boys_hostel_rooms : uni.nxtwave_girls_hostel_rooms;
+    const completedRooms = hostelType === 'boys' ? uni.completed_boys_rooms : uni.completed_girls_rooms;
+    
+    if (assignedRooms === 0) {
+      toast.error(`No ${hostelType} hostel rooms assigned. Please increase room count in the settings to start inspection.`);
+      return;
+    }
+    
+    if (completedRooms >= assignedRooms) {
+      toast.error(`All ${assignedRooms} ${hostelType} hostel rooms have been inspected. Please increase room count in the settings to inspect more rooms.`);
+      return;
+    }
+    
+    navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType } });
+  };
 
   const quickOptions = [5, 10, 20, 50, 100];
 
@@ -428,7 +446,7 @@ export default function InspectorDashboard() {
             <div className="flex items-center justify-between mb-2">
               <span className="text-2xl sm:text-3xl">✅</span>
               <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-white/20 flex items-center justify-center">
-                <span className="text-xs sm:text-sm font-bold">{totalAssigned > 0 ? Math.round((totalCompleted / totalAssigned) * 100) : 0}%</span>
+                <span className="text-xs sm:text-sm font-bold">{progressPercent}%</span>
               </div>
             </div>
             <p className="text-2xl sm:text-4xl font-bold">{totalCompleted}</p>
@@ -482,9 +500,9 @@ export default function InspectorDashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               {universities.map(uni => {
               const totalAssignedRooms = uni.nxtwave_boys_hostel_rooms + uni.nxtwave_girls_hostel_rooms;
-              const uniProgress = totalAssignedRooms > 0 ? Math.round((uni.completed_rooms / totalAssignedRooms) * 100) : 0;
-              const boysProgress = uni.nxtwave_boys_hostel_rooms > 0 ? Math.round((uni.completed_boys_rooms / uni.nxtwave_boys_hostel_rooms) * 100) : 0;
-              const girlsProgress = uni.nxtwave_girls_hostel_rooms > 0 ? Math.round((uni.completed_girls_rooms / uni.nxtwave_girls_hostel_rooms) * 100) : 0;
+              const uniProgress = totalAssignedRooms > 0 ? Math.min(100, Math.round((uni.completed_rooms / totalAssignedRooms) * 100)) : 0;
+              const boysProgress = uni.nxtwave_boys_hostel_rooms > 0 ? Math.min(100, Math.round((uni.completed_boys_rooms / uni.nxtwave_boys_hostel_rooms) * 100)) : 0;
+              const girlsProgress = uni.nxtwave_girls_hostel_rooms > 0 ? Math.min(100, Math.round((uni.completed_girls_rooms / uni.nxtwave_girls_hostel_rooms) * 100)) : 0;
               return (
                 <div 
                   key={uni.id}
@@ -543,8 +561,8 @@ export default function InspectorDashboard() {
                     {uni.nxtwave_boys_hostel_rooms > 0 && (
                       <div>
                         <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-semibold text-blue-700">👨 Boys: {uni.completed_boys_rooms}/{uni.nxtwave_boys_hostel_rooms}</span>
-                          <span className={`font-bold px-1.5 py-0.5 rounded ${boysProgress >= 100 ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>{boysProgress}%</span>
+                          <span className="font-semibold text-blue-700">👨 Boys: {Math.min(uni.completed_boys_rooms, uni.nxtwave_boys_hostel_rooms)}/{uni.nxtwave_boys_hostel_rooms}</span>
+                          <span className={`font-bold px-1.5 py-0.5 rounded ${boysProgress >= 100 ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>{Math.min(boysProgress, 100)}%</span>
                         </div>
                         <div className="bg-blue-100 rounded-full h-1.5 overflow-hidden">
                           <div className={`h-full rounded-full transition-all ${boysProgress >= 100 ? 'bg-green-500' : 'bg-blue-500'}`} style={{ width: `${Math.min(boysProgress, 100)}%` }} />
@@ -556,8 +574,8 @@ export default function InspectorDashboard() {
                     {uni.nxtwave_girls_hostel_rooms > 0 && (
                       <div>
                         <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-semibold text-pink-700">👩 Girls: {uni.completed_girls_rooms}/{uni.nxtwave_girls_hostel_rooms}</span>
-                          <span className={`font-bold px-1.5 py-0.5 rounded ${girlsProgress >= 100 ? 'bg-green-100 text-green-700' : 'bg-pink-100 text-pink-700'}`}>{girlsProgress}%</span>
+                          <span className="font-semibold text-pink-700">👩 Girls: {Math.min(uni.completed_girls_rooms, uni.nxtwave_girls_hostel_rooms)}/{uni.nxtwave_girls_hostel_rooms}</span>
+                          <span className={`font-bold px-1.5 py-0.5 rounded ${girlsProgress >= 100 ? 'bg-green-100 text-green-700' : 'bg-pink-100 text-pink-700'}`}>{Math.min(girlsProgress, 100)}%</span>
                         </div>
                         <div className="bg-pink-100 rounded-full h-1.5 overflow-hidden">
                           <div className={`h-full rounded-full transition-all ${girlsProgress >= 100 ? 'bg-green-500' : 'bg-pink-500'}`} style={{ width: `${Math.min(girlsProgress, 100)}%` }} />
@@ -630,17 +648,29 @@ export default function InspectorDashboard() {
                      <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
                        <button
                          type="button"
-                         onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'boys' } })}
-                         className="px-2 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                         onClick={() => handleStartInspection(uni, 'boys')}
+                         disabled={uni.nxtwave_boys_hostel_rooms === 0 || uni.completed_boys_rooms >= uni.nxtwave_boys_hostel_rooms}
+                         className={`px-2 py-1.5 sm:py-2 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1 ${
+                           uni.nxtwave_boys_hostel_rooms === 0 || uni.completed_boys_rooms >= uni.nxtwave_boys_hostel_rooms
+                             ? 'bg-gray-400 cursor-not-allowed text-gray-200'
+                             : 'bg-blue-600 hover:bg-blue-700 text-white'
+                         }`}
+                         title={uni.completed_boys_rooms >= uni.nxtwave_boys_hostel_rooms ? 'All boys rooms inspected' : ''}
                        >
-                         👨 Boys
+                         👨 Boys {uni.completed_boys_rooms >= uni.nxtwave_boys_hostel_rooms && uni.nxtwave_boys_hostel_rooms > 0 ? '✓' : ''}
                        </button>
                        <button
                          type="button"
-                         onClick={() => navigate('/inspector/inspect/new', { state: { universityId: uni.id, hostelType: 'girls' } })}
-                         className="px-2 py-1.5 sm:py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1"
+                         onClick={() => handleStartInspection(uni, 'girls')}
+                         disabled={uni.nxtwave_girls_hostel_rooms === 0 || uni.completed_girls_rooms >= uni.nxtwave_girls_hostel_rooms}
+                         className={`px-2 py-1.5 sm:py-2 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-semibold shadow-md flex items-center justify-center gap-1 ${
+                           uni.nxtwave_girls_hostel_rooms === 0 || uni.completed_girls_rooms >= uni.nxtwave_girls_hostel_rooms
+                             ? 'bg-gray-400 cursor-not-allowed text-gray-200'
+                             : 'bg-pink-600 hover:bg-pink-700 text-white'
+                         }`}
+                         title={uni.completed_girls_rooms >= uni.nxtwave_girls_hostel_rooms ? 'All girls rooms inspected' : ''}
                        >
-                         👩 Girls
+                         👩 Girls {uni.completed_girls_rooms >= uni.nxtwave_girls_hostel_rooms && uni.nxtwave_girls_hostel_rooms > 0 ? '✓' : ''}
                        </button>
                      </div>
                    </div>
