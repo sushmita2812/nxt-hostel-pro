@@ -176,7 +176,7 @@ export default function InspectionReport() {
   const getStatusColor = (score: number) => {
     if (score >= 90) return { bg: 'bg-green-500', text: 'text-green-600', label: 'Excellent' };
     if (score >= 70) return { bg: 'bg-yellow-500', text: 'text-yellow-600', label: 'Needs Attention' };
-    return { bg: 'bg-red-500', text: 'text-red-600', label: 'Critical Issues' };
+    return { bg: 'bg-red-500', text: 'text-red-600', label: 'Needs Improvement' };
   };
 
   const statusInfo = getStatusColor(score);
@@ -185,6 +185,20 @@ export default function InspectionReport() {
   const highIssues = issues.filter(i => i.severity === 'high');
   const mediumIssues = issues.filter(i => i.severity === 'medium');
   const lowIssues = issues.filter(i => i.severity === 'low');
+
+  // Deduplicate issues - combine similar items into single entries
+  const deduplicateIssues = (issuesList: any[]) => {
+    const seen = new Map<string, any>();
+    issuesList.forEach((issue) => {
+      const key = (issue.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!seen.has(key)) {
+        seen.set(key, issue);
+      }
+    });
+    return Array.from(seen.values());
+  };
+
+  const uniqueIssues = deduplicateIssues(issues);
 
   // Get media from chat history
   const chatMedia = chatHistory.filter(m => m.mediaUrl);
@@ -440,17 +454,17 @@ export default function InspectionReport() {
         </Card>
 
 
-        {/* Executive Summary */}
+        {/* Executive Summary - Short version */}
         {aiAnalysis.executiveSummary && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                📝 Executive Summary
+                📝 Summary
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground leading-relaxed">
-                {aiAnalysis.executiveSummary}
+                {aiAnalysis.executiveSummary.split('.').slice(0, 2).join('.') + '.'}
               </p>
             </CardContent>
           </Card>
@@ -490,17 +504,17 @@ export default function InspectionReport() {
           </Card>
         )}
 
-        {/* Detailed Issues from Database with Evidence */}
-        {issues.length > 0 && (
+        {/* Detailed Issues from Database with Evidence - Deduplicated */}
+        {uniqueIssues.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-destructive" />
-                Issues Found ({issues.length})
+                Issues Found ({uniqueIssues.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {issues.map((issue, idx) => (
+              {uniqueIssues.map((issue, idx) => (
                 <div 
                   key={issue.id || idx}
                   className={`p-4 rounded-lg border-l-4 ${
@@ -566,50 +580,6 @@ export default function InspectionReport() {
                   </div>
                 </div>
               ))}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Detailed Findings from AI */}
-        {aiAnalysis.detailedFindings && aiAnalysis.detailedFindings.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>🔍 Detailed Inspection Findings</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {aiAnalysis.detailedFindings.map((finding, idx) => (
-                  <div 
-                    key={idx}
-                    className={`p-3 rounded-lg border flex items-start gap-3 ${
-                      finding.status === 'Pass' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
-                    }`}
-                  >
-                    {finding.status === 'Pass' ? (
-                      <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
-                    ) : (
-                      <XCircle className="w-5 h-5 text-red-600 mt-0.5 shrink-0" />
-                    )}
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-medium">{finding.item}</span>
-                        <Badge variant="outline" className="text-xs">{finding.category}</Badge>
-                        {finding.severity && (
-                          <Badge className={getSeverityBadge(finding.severity)}>{finding.severity}</Badge>
-                        )}
-                      </div>
-                      {finding.issue && (
-                        <p className="text-sm text-red-700">{finding.issue}</p>
-                      )}
-                      {finding.recommendation && (
-                        <p className="text-sm text-muted-foreground mt-1">
-                          <span className="font-medium">Recommendation:</span> {finding.recommendation}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
             </CardContent>
           </Card>
         )}
@@ -698,54 +668,6 @@ export default function InspectionReport() {
                   ))}
                 </div>
               </ScrollArea>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Recommendations */}
-        {aiAnalysis.recommendations && aiAnalysis.recommendations.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>✅ Recommendations</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {aiAnalysis.recommendations.map((rec, idx) => (
-                  <div key={idx} className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge variant={
-                        rec.priority === 'Immediate' ? 'destructive' :
-                        rec.priority === 'Short-term' ? 'default' : 'secondary'
-                      }>
-                        {rec.priority}
-                      </Badge>
-                      {rec.timeframe && (
-                        <span className="text-xs text-muted-foreground">{rec.timeframe}</span>
-                      )}
-                    </div>
-                    <p className="text-sm">{rec.action}</p>
-                    {rec.estimatedCost && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Estimated Cost: {rec.estimatedCost}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Conclusion */}
-        {aiAnalysis.conclusion && (
-          <Card>
-            <CardHeader>
-              <CardTitle>📋 Conclusion</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground leading-relaxed">
-                {aiAnalysis.conclusion}
-              </p>
             </CardContent>
           </Card>
         )}

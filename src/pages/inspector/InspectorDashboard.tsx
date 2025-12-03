@@ -49,6 +49,9 @@ export default function InspectorDashboard() {
   const [deletingInspection, setDeletingInspection] = useState<string | null>(null);
   const [reinspectingInspection, setReinspectingInspection] = useState<any | null>(null);
   const [historyRoom, setHistoryRoom] = useState<{ roomId: string; roomNumber: string; universityName: string } | null>(null);
+  const [floorFilter, setFloorFilter] = useState<string>('all');
+  const [genderFilter, setGenderFilter] = useState<string>('all');
+  const [dateFilter, setDateFilter] = useState<string>('all');
   const itemsPerPage = 10;
 
   // Check if we need to open history from navigation state (coming back from report)
@@ -313,7 +316,39 @@ export default function InspectorDashboard() {
   // First filter by university
   let baseFilteredInspections = inspections;
   if (universityFilter !== 'all') {
-    baseFilteredInspections = inspections.filter(i => i.university_id === universityFilter);
+    baseFilteredInspections = baseFilteredInspections.filter(i => i.university_id === universityFilter);
+  }
+  
+  // Apply floor filter
+  if (floorFilter !== 'all') {
+    baseFilteredInspections = baseFilteredInspections.filter(i => String(i.floor_number) === floorFilter);
+  }
+  
+  // Apply gender filter
+  if (genderFilter !== 'all') {
+    baseFilteredInspections = baseFilteredInspections.filter(i => i.hostel_type === genderFilter);
+  }
+  
+  // Apply date filter
+  if (dateFilter !== 'all') {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const monthAgo = new Date(today);
+    monthAgo.setMonth(monthAgo.getMonth() - 1);
+    
+    baseFilteredInspections = baseFilteredInspections.filter(i => {
+      const inspDate = new Date(i.created_at);
+      if (dateFilter === 'today') {
+        return inspDate >= today;
+      } else if (dateFilter === 'week') {
+        return inspDate >= weekAgo;
+      } else if (dateFilter === 'month') {
+        return inspDate >= monthAgo;
+      }
+      return true;
+    });
   }
 
   // Show only the LATEST inspection per room (for Recent Inspections table)
@@ -440,8 +475,8 @@ export default function InspectorDashboard() {
         {/* Opening Timeline Notifications */}
         <OpeningTimelineNotification />
         
-        {/* STATS CARDS - Replacing Overall Progress */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-4 sm:mb-8">
+        {/* STATS CARDS - Showing only 3 cards */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-4 sm:mb-8">
           <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
             <div className="flex items-center justify-between mb-2">
               <span className="text-2xl sm:text-3xl">✅</span>
@@ -469,28 +504,7 @@ export default function InspectorDashboard() {
             </div>
             <p className="text-2xl sm:text-4xl font-bold">{avgTimePerRoom}<span className="text-lg sm:text-xl">m</span></p>
             <p className="text-purple-100 text-xs sm:text-sm font-medium">Avg Time</p>
-            <p className="text-purple-200/70 text-[10px] sm:text-xs mt-1">Per room</p>
-          </div>
-          
-          <div className="bg-gradient-to-br from-red-500 to-rose-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-2xl sm:text-3xl">🚨</span>
-              {criticalIssuesFound > 0 && (
-                <span className="h-2 w-2 sm:h-3 sm:w-3 rounded-full bg-white animate-pulse"></span>
-              )}
-            </div>
-            <p className="text-2xl sm:text-4xl font-bold">{criticalIssuesFound}</p>
-            <p className="text-red-100 text-xs sm:text-sm font-medium">Critical</p>
-            <p className="text-red-200/70 text-[10px] sm:text-xs mt-1">Open issues</p>
-          </div>
-          
-          <div className="bg-gradient-to-br from-slate-500 to-gray-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-2xl sm:text-3xl">📝</span>
-            </div>
-            <p className="text-2xl sm:text-4xl font-bold">{inProgressCount}</p>
-            <p className="text-slate-100 text-xs sm:text-sm font-medium">Draft</p>
-            <p className="text-slate-200/70 text-[10px] sm:text-xs mt-1">In progress</p>
+            <p className="text-purple-200/70 text-[10px] sm:text-xs mt-1">Per inspection</p>
           </div>
         </div>
 
@@ -730,6 +744,120 @@ export default function InspectorDashboard() {
             </div>
           </div>
 
+          {/* Floor Filter */}
+          <div className="space-y-2">
+            <span className="text-xs sm:text-sm font-semibold text-gray-600 block">Floor:</span>
+            <div className="flex gap-2 flex-wrap">
+              <button 
+                onClick={() => setFloorFilter('all')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  floorFilter === 'all' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                All
+              </button>
+              {[...new Set(inspections.map(i => i.floor_number).filter(f => f !== undefined && f !== null))].sort((a, b) => a - b).map(floor => (
+                <button 
+                  key={floor}
+                  onClick={() => setFloorFilter(String(floor))}
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                    floorFilter === String(floor) 
+                      ? 'bg-blue-600 text-white shadow-lg' 
+                      : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  Floor {floor}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Gender Filter */}
+          <div className="space-y-2">
+            <span className="text-xs sm:text-sm font-semibold text-gray-600 block">Gender:</span>
+            <div className="flex gap-2 flex-wrap">
+              <button 
+                onClick={() => setGenderFilter('all')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  genderFilter === 'all' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                All
+              </button>
+              <button 
+                onClick={() => setGenderFilter('boys')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  genderFilter === 'boys' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                👨 Boys
+              </button>
+              <button 
+                onClick={() => setGenderFilter('girls')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  genderFilter === 'girls' 
+                    ? 'bg-pink-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                👩 Girls
+              </button>
+            </div>
+          </div>
+
+          {/* Date Filter */}
+          <div className="space-y-2">
+            <span className="text-xs sm:text-sm font-semibold text-gray-600 block">Date:</span>
+            <div className="flex gap-2 flex-wrap">
+              <button 
+                onClick={() => setDateFilter('all')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  dateFilter === 'all' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                All Time
+              </button>
+              <button 
+                onClick={() => setDateFilter('today')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  dateFilter === 'today' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                Today
+              </button>
+              <button 
+                onClick={() => setDateFilter('week')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  dateFilter === 'week' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                This Week
+              </button>
+              <button 
+                onClick={() => setDateFilter('month')}
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                  dateFilter === 'month' 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                This Month
+              </button>
+            </div>
+          </div>
+
           {/* Status Filter */}
           <div className="space-y-2">
             <span className="text-xs sm:text-sm font-semibold text-gray-600 block">Status:</span>
@@ -835,7 +963,7 @@ export default function InspectorDashboard() {
                     <tr>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">University</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Room</th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Hostel</th>
+                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Gender</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Date & Time</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Status</th>
                       <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Score</th>
@@ -861,8 +989,8 @@ export default function InspectorDashboard() {
                               ? 'bg-pink-100 text-pink-800'
                               : 'bg-gray-100 text-gray-800'
                           }`}>
-                            {inspection.hostel_type === 'boys' ? '👔 Boys' : 
-                             inspection.hostel_type === 'girls' ? '👗 Girls' : 
+                            {inspection.hostel_type === 'boys' ? '👨 Boys' : 
+                             inspection.hostel_type === 'girls' ? '👩 Girls' : 
                              'N/A'}
                           </span>
                         </td>
@@ -987,8 +1115,8 @@ export default function InspectorDashboard() {
                               ? 'bg-pink-100 text-pink-800'
                               : 'bg-gray-100 text-gray-800'
                           }`}>
-                            {inspection.hostel_type === 'boys' ? '👔 Boys' : 
-                             inspection.hostel_type === 'girls' ? '👗 Girls' : 
+                            {inspection.hostel_type === 'boys' ? '👨 Boys' : 
+                             inspection.hostel_type === 'girls' ? '👩 Girls' : 
                              'N/A'}
                           </span>
                         </div>
