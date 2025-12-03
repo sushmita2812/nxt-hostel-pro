@@ -520,9 +520,7 @@ export default function InspectorDashboard() {
               return (
                 <div 
                   key={uni.id}
-                  className={`bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5 border-2 transition-all hover:shadow-xl ${
-                    selectedUniversity?.id === uni.id ? 'border-blue-500' : 'border-transparent'
-                  }`}
+                  className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5 border border-gray-200 transition-all hover:shadow-xl"
                 >
                   <div 
                     className="flex items-start justify-between mb-2 sm:mb-3"
@@ -744,33 +742,25 @@ export default function InspectorDashboard() {
             </div>
           </div>
 
-          {/* Floor Filter */}
+          {/* Floor Filter - Search Input */}
           <div className="space-y-2">
             <span className="text-xs sm:text-sm font-semibold text-gray-600 block">Floor:</span>
-            <div className="flex gap-2 flex-wrap">
-              <button 
-                onClick={() => setFloorFilter('all')}
-                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
-                  floorFilter === 'all' 
-                    ? 'bg-blue-600 text-white shadow-lg' 
-                    : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                All
-              </button>
-              {[...new Set(inspections.map(i => i.floor_number).filter(f => f !== undefined && f !== null))].sort((a, b) => a - b).map(floor => (
+            <div className="flex gap-2 items-center">
+              <input
+                type="text"
+                placeholder="Search floor number..."
+                value={floorFilter === 'all' ? '' : floorFilter}
+                onChange={(e) => setFloorFilter(e.target.value.trim() || 'all')}
+                className="px-3 py-2 border-2 border-gray-300 rounded-lg text-sm w-48 focus:border-blue-500 focus:outline-none"
+              />
+              {floorFilter !== 'all' && (
                 <button 
-                  key={floor}
-                  onClick={() => setFloorFilter(String(floor))}
-                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
-                    floorFilter === String(floor) 
-                      ? 'bg-blue-600 text-white shadow-lg' 
-                      : 'bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50'
-                  }`}
+                  onClick={() => setFloorFilter('all')}
+                  className="px-3 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg text-xs font-semibold text-gray-700"
                 >
-                  Floor {floor}
+                  Clear
                 </button>
-              ))}
+              )}
             </div>
           </div>
 
