@@ -13,6 +13,7 @@ export default function NewInspection() {
   const [loading, setLoading] = useState(false);
   const [universities, setUniversities] = useState<any[]>([]);
   const [selectedUniversity, setSelectedUniversity] = useState<any>(null);
+  const [completedCounts, setCompletedCounts] = useState<{ boys: number; girls: number }>({ boys: 0, girls: 0 });
   const preselectedUniversityId = location.state?.universityId;
   const preselectedHostelType = location.state?.hostelType || '';
   const [formData, setFormData] = useState({
@@ -32,8 +33,10 @@ export default function NewInspection() {
     if (formData.universityId) {
       const uni = universities.find(u => u.id === formData.universityId);
       setSelectedUniversity(uni);
+      fetchCompletedCounts(formData.universityId);
     } else {
       setSelectedUniversity(null);
+      setCompletedCounts({ boys: 0, girls: 0 });
     }
   }, [formData.universityId, universities]);
   const fetchUniversities = async () => {
@@ -46,6 +49,57 @@ export default function NewInspection() {
       return;
     }
     setUniversities(data || []);
+  };
+  
+  const fetchCompletedCounts = async (universityId: string) => {
+    const { data: rooms } = await supabase
+      .from('rooms')
+      .select('id')
+      .eq('university_id', universityId);
+    
+    const roomIds = new Set(rooms?.map(r => r.id) || []);
+    
+    const { data: completedInspections } = await supabase
+      .from('inspections')
+      .select('room_id, ai_analysis')
+      .in('status', ['submitted', 'approved']);
+    
+    const boysRoomIds = new Set<string>();
+    const girlsRoomIds = new Set<string>();
+    
+    completedInspections?.forEach(insp => {
+      if (roomIds.has(insp.room_id)) {
+        const aiAnalysis = insp.ai_analysis as any;
+        const inspHostelType = aiAnalysis?.hostelType || aiAnalysis?.video_analysis?.hostelType;
+        if (inspHostelType === 'boys') {
+          boysRoomIds.add(insp.room_id);
+        } else if (inspHostelType === 'girls') {
+          girlsRoomIds.add(insp.room_id);
+        }
+      }
+    });
+    
+    setCompletedCounts({ boys: boysRoomIds.size, girls: girlsRoomIds.size });
+  };
+  
+  const isHostelTypeCompleted = (hostelType: 'boys' | 'girls') => {
+    if (!selectedUniversity) return false;
+    const assignedRooms = hostelType === 'boys' 
+      ? selectedUniversity.nxtwave_boys_hostel_rooms || 0
+      : selectedUniversity.nxtwave_girls_hostel_rooms || 0;
+    const completed = hostelType === 'boys' ? completedCounts.boys : completedCounts.girls;
+    return assignedRooms > 0 && completed >= assignedRooms;
+  };
+  
+  const handleHostelTypeSelect = (hostelType: 'boys' | 'girls') => {
+    if (isHostelTypeCompleted(hostelType)) {
+      const assignedRooms = hostelType === 'boys' 
+        ? selectedUniversity?.nxtwave_boys_hostel_rooms || 0
+        : selectedUniversity?.nxtwave_girls_hostel_rooms || 0;
+      toast.error(`All ${assignedRooms} ${hostelType} hostel rooms have been inspected. Please increase the room count to inspect more rooms.`);
+      return;
+    }
+    setFormData({ ...formData, hostelType });
   };
   const getRoomType = () => {
     if (!formData.sharing || formData.hasAC === null) return null;
@@ -269,17 +323,33 @@ export default function NewInspection() {
                       Change hostel from the inspector dashboard card if needed.
                     </span>
                   </div> : <div className="grid grid-cols-2 gap-3">
-                    <button type="button" onClick={() => setFormData({
-                ...formData,
-                hostelType: 'boys'
-              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.hostelType === 'boys' ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
-                      👨 Boys Hostel
+                    <button 
+                      type="button" 
+                      onClick={() => handleHostelTypeSelect('boys')}
+                      disabled={isHostelTypeCompleted('boys')}
+                      className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                        isHostelTypeCompleted('boys') 
+                          ? 'bg-muted/50 text-muted-foreground cursor-not-allowed opacity-60' 
+                          : formData.hostelType === 'boys' 
+                            ? 'bg-primary text-primary-foreground shadow-lg scale-105' 
+                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      👨 Boys {isHostelTypeCompleted('boys') ? '✓' : 'Hostel'}
                     </button>
-                    <button type="button" onClick={() => setFormData({
-                ...formData,
-                hostelType: 'girls'
-              })} className={`py-4 rounded-lg font-bold text-lg transition-all ${formData.hostelType === 'girls' ? 'bg-primary text-primary-foreground shadow-lg scale-105' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
-                      👩 Girls Hostel
+                    <button 
+                      type="button" 
+                      onClick={() => handleHostelTypeSelect('girls')}
+                      disabled={isHostelTypeCompleted('girls')}
+                      className={`py-4 rounded-lg font-bold text-lg transition-all ${
+                        isHostelTypeCompleted('girls') 
+                          ? 'bg-muted/50 text-muted-foreground cursor-not-allowed opacity-60' 
+                          : formData.hostelType === 'girls' 
+                            ? 'bg-primary text-primary-foreground shadow-lg scale-105' 
+                            : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      👩 Girls {isHostelTypeCompleted('girls') ? '✓' : 'Hostel'}
                     </button>
                   </div>}
               </div>}
