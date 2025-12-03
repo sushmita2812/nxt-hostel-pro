@@ -23,9 +23,10 @@ interface RoomInspectionHistoryProps {
   roomNumber: string;
   universityName: string;
   onInspectionDeleted?: () => void;
+  canDelete?: boolean; // Only inspectors can delete
 }
 
-export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, universityName, onInspectionDeleted }: RoomInspectionHistoryProps) {
+export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, universityName, onInspectionDeleted, canDelete = false }: RoomInspectionHistoryProps) {
   const navigate = useNavigate();
   const [inspections, setInspections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -298,14 +299,16 @@ export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, unive
                                   <Eye className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-1" />
                                   <span className="hidden sm:inline">View</span>
                                 </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setDeletingInspectionId(insp.id)}
-                                  className="text-xs h-7 sm:h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="w-3 h-3 sm:w-4 sm:h-4" />
-                                </Button>
+                                {canDelete && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setDeletingInspectionId(insp.id)}
+                                    className="text-xs h-7 sm:h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  >
+                                    <Trash2 className="w-3 h-3 sm:w-4 sm:h-4" />
+                                  </Button>
+                                )}
                               </div>
                             </td>
                           </tr>
