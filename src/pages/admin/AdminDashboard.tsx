@@ -365,6 +365,7 @@ export default function AdminDashboard() {
   const applyFilters = () => {
     let filtered = [...inspections];
     
+    // University filter
     if (filters.universityIds.length > 0) {
       const uniNames = universities
         .filter(u => filters.universityIds.includes(u.id))
@@ -372,10 +373,28 @@ export default function AdminDashboard() {
       filtered = filtered.filter(i => uniNames.includes(i.university));
     }
     
+    // Status filter - handle both actual status values and score-based pseudo-statuses
     if (filters.status.length > 0) {
-      filtered = filtered.filter(i => filters.status.includes(i.status));
+      filtered = filtered.filter(i => {
+        return filters.status.some(status => {
+          // Actual database status values
+          if (status === 'submitted' || status === 'approved' || status === 'draft' || status === 'requires_reinspection') {
+            return i.status === status;
+          }
+          // Score-based pseudo-statuses
+          if (status === 'ready') return i.score >= 90;
+          if (status === 'needs_fixes') return i.score >= 70 && i.score < 90;
+          if (status === 'critical') return i.score < 70;
+          // Legacy status values (map to actual)
+          if (status === 'completed') return i.status === 'submitted' || i.status === 'approved';
+          if (status === 'in_progress') return i.status === 'draft';
+          if (status === 'pending') return i.status === 'requires_reinspection';
+          return false;
+        });
+      });
     }
     
+    // Date filter
     if (filters.dateFrom) {
       filtered = filtered.filter(i => i.inspectionDate >= filters.dateFrom);
     }
@@ -384,12 +403,27 @@ export default function AdminDashboard() {
       filtered = filtered.filter(i => i.inspectionDate <= filters.dateTo);
     }
     
+    // Inspector filter
     if (filters.inspectorId && filters.inspectorId !== 'all') {
       filtered = filtered.filter(i => i.inspector.id === filters.inspectorId);
     }
     
+    // Score filter
     if (filters.minScore > 0 || filters.maxScore < 100) {
       filtered = filtered.filter(i => i.score >= filters.minScore && i.score <= filters.maxScore);
+    }
+    
+    // Issue severity filter
+    if (filters.issueSeverity.length > 0) {
+      filtered = filtered.filter(i => {
+        return filters.issueSeverity.some(severity => {
+          if (severity === 'critical') return i.criticalCount > 0;
+          if (severity === 'high') return i.highCount > 0;
+          if (severity === 'medium') return i.mediumCount > 0;
+          if (severity === 'low') return i.lowCount > 0;
+          return false;
+        });
+      });
     }
     
     setFilteredInspections(filtered);
