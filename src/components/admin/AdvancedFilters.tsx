@@ -46,9 +46,10 @@ export function AdvancedFilters({
   const [searchUniversity, setSearchUniversity] = useState("");
   
   const statusOptions = [
-    { value: "completed", label: "✅ Completed" },
-    { value: "in_progress", label: "⏳ In Progress" },
-    { value: "pending", label: "📋 Pending" },
+    { value: "submitted", label: "✅ Submitted" },
+    { value: "approved", label: "✓ Approved" },
+    { value: "draft", label: "📝 Draft" },
+    { value: "requires_reinspection", label: "🔄 Requires Reinspection" },
     { value: "ready", label: "🟢 Ready (≥90%)" },
     { value: "needs_fixes", label: "🟡 Needs Fixes (70-89%)" },
     { value: "critical", label: "🔴 Critical (<70%)" }
