@@ -79,9 +79,10 @@ export interface InspectionData {
 interface InspectionsTableProps {
   inspections: InspectionData[];
   loading?: boolean;
+  onRefresh?: () => void;
 }
 
-export function InspectionsTable({ inspections, loading }: InspectionsTableProps) {
+export function InspectionsTable({ inspections, loading, onRefresh }: InspectionsTableProps) {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -477,6 +478,7 @@ export function InspectionsTable({ inspections, loading }: InspectionsTableProps
         roomId={historyDialog.roomId}
         roomNumber={historyDialog.roomNumber}
         universityName={historyDialog.universityName}
+        onInspectionDeleted={onRefresh}
       />
       {/* Pagination */}
       <div className="flex items-center justify-between">

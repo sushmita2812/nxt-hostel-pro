@@ -586,7 +586,8 @@ export default function AdminDashboard() {
           <h2 className="text-2xl font-bold mb-4">All Inspections</h2>
           <InspectionsTable 
             inspections={filteredInspections.length > 0 ? filteredInspections : inspections} 
-            loading={loading} 
+            loading={loading}
+            onRefresh={fetchAllData}
           />
         </div>
         
