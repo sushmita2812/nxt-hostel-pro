@@ -22,9 +22,10 @@ interface RoomInspectionHistoryProps {
   roomId: string;
   roomNumber: string;
   universityName: string;
+  onInspectionDeleted?: () => void;
 }
 
-export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, universityName }: RoomInspectionHistoryProps) {
+export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, universityName, onInspectionDeleted }: RoomInspectionHistoryProps) {
   const navigate = useNavigate();
   const [inspections, setInspections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,6 +100,9 @@ export function RoomInspectionHistory({ open, onClose, roomId, roomNumber, unive
       toast.success('Inspection deleted successfully');
       setDeletingInspectionId(null);
       fetchRoomHistory();
+      
+      // Notify parent to refresh data and update completion percentages
+      onInspectionDeleted?.();
     } catch (error) {
       console.error('Error deleting inspection:', error);
       toast.error('Failed to delete inspection');

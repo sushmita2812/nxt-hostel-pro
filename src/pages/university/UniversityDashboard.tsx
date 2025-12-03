@@ -808,6 +808,7 @@ export default function UniversityDashboard() {
             roomId={selectedRoom.id}
             roomNumber={selectedRoom.number}
             universityName={university?.name || ''}
+            onInspectionDeleted={fetchDashboardData}
           />
         )}
       </div>

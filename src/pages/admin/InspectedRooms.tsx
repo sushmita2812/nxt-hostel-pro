@@ -93,7 +93,7 @@ export default function InspectedRooms() {
           </p>
         </div>
 
-        <InspectionsTable inspections={inspections} loading={loading} />
+        <InspectionsTable inspections={inspections} loading={loading} onRefresh={fetchInspectedRooms} />
       </Card>
     </DashboardLayout>
   );

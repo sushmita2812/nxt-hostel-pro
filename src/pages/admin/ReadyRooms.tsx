@@ -94,7 +94,7 @@ export default function ReadyRooms() {
           </p>
         </div>
 
-        <InspectionsTable inspections={readyRooms} loading={loading} />
+        <InspectionsTable inspections={readyRooms} loading={loading} onRefresh={fetchReadyRooms} />
       </Card>
     </DashboardLayout>
   );

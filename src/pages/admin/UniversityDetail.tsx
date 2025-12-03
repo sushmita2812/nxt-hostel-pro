@@ -350,7 +350,7 @@ export default function UniversityDetail() {
                 <CardTitle>Inspection History</CardTitle>
               </CardHeader>
               <CardContent>
-                <InspectionsTable inspections={inspections} loading={false} />
+                <InspectionsTable inspections={inspections} loading={false} onRefresh={fetchUniversityData} />
               </CardContent>
             </Card>
           </TabsContent>
