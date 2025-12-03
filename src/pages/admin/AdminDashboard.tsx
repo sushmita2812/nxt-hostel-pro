@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Eye, UserPlus, ClipboardList } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpeningTimelineNotification } from "@/components/admin/OpeningTimelineNotification";
 
@@ -34,6 +34,7 @@ interface UniversityPerformance {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { userRole } = useAuth();
   useCriticalIssueNotifications({});
   
@@ -46,6 +47,28 @@ export default function AdminDashboard() {
     totalRooms: 0,
     newUniversitiesThisMonth: 0
   });
+  
+  // Handle navigation state for opening history from report back button
+  const [initialHistoryState, setInitialHistoryState] = useState<{
+    open: boolean;
+    roomId: string;
+    roomNumber: string;
+    universityName: string;
+  } | undefined>(undefined);
+  
+  useEffect(() => {
+    const state = location.state as { openHistory?: boolean; roomId?: string; roomNumber?: string; universityName?: string } | null;
+    if (state?.openHistory && state?.roomId) {
+      setInitialHistoryState({
+        open: true,
+        roomId: state.roomId,
+        roomNumber: state.roomNumber || '',
+        universityName: state.universityName || ''
+      });
+      // Clear the state so it doesn't re-open on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
   
   const [filters, setFilters] = useState<FilterOptions>({
     universityIds: [],
@@ -588,6 +611,7 @@ export default function AdminDashboard() {
             inspections={filteredInspections.length > 0 ? filteredInspections : inspections} 
             loading={loading}
             onRefresh={fetchAllData}
+            initialHistoryState={initialHistoryState}
           />
         </div>
         

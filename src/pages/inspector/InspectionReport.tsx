@@ -296,7 +296,21 @@ export default function InspectionReport() {
               className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden shrink-0"
               onClick={() => {
                 if (fromHistory && historyRoomId) {
-                  setHistoryOpen(true);
+                  // Navigate back to appropriate dashboard based on role and tell it to open history
+                  let dashboardPath = '/inspector/dashboard';
+                  if (userRole === 'university_admin') {
+                    dashboardPath = '/university/dashboard';
+                  } else if (userRole === 'super_admin' || userRole === 'manager') {
+                    dashboardPath = '/admin/dashboard';
+                  }
+                  navigate(dashboardPath, { 
+                    state: { 
+                      openHistory: true, 
+                      roomId: historyRoomId, 
+                      roomNumber: historyRoomNumber, 
+                      universityName: historyUniversityName 
+                    } 
+                  });
                 } else {
                   navigate(-1);
                 }

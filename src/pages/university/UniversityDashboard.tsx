@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Download, AlertCircle, Calendar, CheckCircle2, Loader2, Eye, ImageIcon, Settings, Plus, Minus, History } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
@@ -29,6 +29,7 @@ interface RoomIssue {
 export default function UniversityDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [university, setUniversity] = useState<any>(null);
   
@@ -54,6 +55,20 @@ export default function UniversityDashboard() {
   const [savingTotalRooms, setSavingTotalRooms] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<{ id: string; number: string } | null>(null);
+
+  // Check if we need to open history from navigation state (coming back from report)
+  useEffect(() => {
+    const state = location.state as { openHistory?: boolean; roomId?: string; roomNumber?: string; universityName?: string } | null;
+    if (state?.openHistory && state?.roomId) {
+      setSelectedRoom({
+        id: state.roomId,
+        number: state.roomNumber || ''
+      });
+      setHistoryOpen(true);
+      // Clear the state so it doesn't re-open on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     if (user) {
