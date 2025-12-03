@@ -80,9 +80,15 @@ interface InspectionsTableProps {
   inspections: InspectionData[];
   loading?: boolean;
   onRefresh?: () => void;
+  initialHistoryState?: {
+    open: boolean;
+    roomId: string;
+    roomNumber: string;
+    universityName: string;
+  };
 }
 
-export function InspectionsTable({ inspections, loading, onRefresh }: InspectionsTableProps) {
+export function InspectionsTable({ inspections, loading, onRefresh, initialHistoryState }: InspectionsTableProps) {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -95,7 +101,7 @@ export function InspectionsTable({ inspections, loading, onRefresh }: Inspection
     roomId: string;
     roomNumber: string;
     universityName: string;
-  }>({ open: false, roomId: '', roomNumber: '', universityName: '' });
+  }>(initialHistoryState || { open: false, roomId: '', roomNumber: '', universityName: '' });
   
   // Helper to get accurate room type from ai_analysis
   const getRoomTypeDisplay = (inspection: InspectionData) => {

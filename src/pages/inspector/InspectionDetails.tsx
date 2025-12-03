@@ -76,6 +76,13 @@ export default function InspectionDetails() {
   const highCount = issues.filter(i => i.severity === 'high').length;
   const mediumCount = issues.filter(i => i.severity === 'medium').length;
 
+  // Get room type from ai_analysis (inspector's selection) - fallback to room data
+  const aiAnalysis = inspection.ai_analysis as any;
+  const sharingCount = aiAnalysis?.sharing || inspection.rooms?.capacity || 2;
+  const hasAc = aiAnalysis?.hasAc ?? inspection.rooms?.has_ac ?? false;
+  const displayRoomType = `${sharingCount}-Sharing ${hasAc ? 'AC' : 'Non-AC'}`;
+  const hostelType = aiAnalysis?.hostelType || 'N/A';
+
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('en-IN', {
       day: '2-digit',
@@ -116,7 +123,7 @@ export default function InspectionDetails() {
                 Room {inspection.rooms?.room_number} Inspection
               </h1>
               <p className="text-lg text-gray-600">
-                {inspection.rooms?.universities?.name} • {inspection.rooms?.room_type}
+                {inspection.rooms?.universities?.name} • {displayRoomType}
               </p>
               <p className="text-sm text-gray-500 mt-1">
                 Inspected on {formatDate(inspection.created_at)} at {formatTime(inspection.created_at)}
@@ -146,7 +153,7 @@ export default function InspectionDetails() {
             </div>
             <div>
               <div className="text-sm text-gray-500 uppercase font-semibold mb-1">Type</div>
-              <div className="text-2xl font-bold text-gray-900">{inspection.rooms?.room_type}</div>
+              <div className="text-2xl font-bold text-gray-900">{displayRoomType}</div>
             </div>
             <div>
               <div className="text-sm text-gray-500 uppercase font-semibold mb-1">Floor</div>
@@ -158,7 +165,11 @@ export default function InspectionDetails() {
             </div>
             <div>
               <div className="text-sm text-gray-500 uppercase font-semibold mb-1">AC</div>
-              <div className="text-2xl font-bold text-gray-900">{inspection.rooms?.has_ac ? '✅ Yes' : '❌ No'}</div>
+              <div className="text-2xl font-bold text-gray-900">{hasAc ? '✅ Yes' : '❌ No'}</div>
+            </div>
+            <div>
+              <div className="text-sm text-gray-500 uppercase font-semibold mb-1">Hostel</div>
+              <div className="text-2xl font-bold text-gray-900">{hostelType === 'boys' ? '👔 Boys' : hostelType === 'girls' ? '👗 Girls' : 'N/A'}</div>
             </div>
             <div>
               <div className="text-sm text-gray-500 uppercase font-semibold mb-1">Status</div>

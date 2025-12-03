@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ interface UniversityAssignment {
 
 export default function InspectorDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, signOut } = useAuth();
   const [loading, setLoading] = useState(true);
   
@@ -49,6 +50,20 @@ export default function InspectorDashboard() {
   const [reinspectingInspection, setReinspectingInspection] = useState<any | null>(null);
   const [historyRoom, setHistoryRoom] = useState<{ roomId: string; roomNumber: string; universityName: string } | null>(null);
   const itemsPerPage = 10;
+
+  // Check if we need to open history from navigation state (coming back from report)
+  useEffect(() => {
+    const state = location.state as { openHistory?: boolean; roomId?: string; roomNumber?: string; universityName?: string } | null;
+    if (state?.openHistory && state?.roomId) {
+      setHistoryRoom({
+        roomId: state.roomId,
+        roomNumber: state.roomNumber || '',
+        universityName: state.universityName || ''
+      });
+      // Clear the state so it doesn't re-open on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     if (user) {
