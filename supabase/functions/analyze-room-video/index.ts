@@ -341,8 +341,35 @@ function enforceChecklistRules(analysis: any, checklist: any, config: any) {
   result.discrepancies = result.discrepancies || [];
   result.condition_issues = result.condition_issues || [];
 
-  const existingDiscrepancies = new Set(
-    (result.discrepancies as any[]).map((d: any) => `${d.item}|${d.expected}|${d.found}`)
+  // Deduplicate discrepancies by item name - keep only first occurrence per item
+  const seenItems = new Set<string>();
+  const deduplicatedDiscrepancies: any[] = [];
+  
+  for (const d of result.discrepancies as any[]) {
+    const itemKey = d.item?.toLowerCase?.() || '';
+    if (itemKey && !seenItems.has(itemKey)) {
+      seenItems.add(itemKey);
+      deduplicatedDiscrepancies.push(d);
+    }
+  }
+  result.discrepancies = deduplicatedDiscrepancies;
+
+  // Also deduplicate condition_issues by item+issue combination
+  const seenConditionIssues = new Set<string>();
+  const deduplicatedConditionIssues: any[] = [];
+  
+  for (const issue of result.condition_issues as any[]) {
+    const issueKey = `${issue.item?.toLowerCase?.() || ''}|${issue.issue?.toLowerCase?.() || ''}`;
+    if (!seenConditionIssues.has(issueKey)) {
+      seenConditionIssues.add(issueKey);
+      deduplicatedConditionIssues.push(issue);
+    }
+  }
+  result.condition_issues = deduplicatedConditionIssues;
+
+  // Track items we've already processed to prevent duplicates from checklist enforcement
+  const existingDiscrepancyItems = new Set(
+    (result.discrepancies as any[]).map((d: any) => d.item?.toLowerCase?.() || '')
   );
 
   for (const [sectionKey, sectionValue] of Object.entries(checklist || {})) {
@@ -365,8 +392,8 @@ function enforceChecklistRules(analysis: any, checklist: any, config: any) {
       }
 
       if (found < expected) {
-        const key = `${itemKey}|${expected}|${found}`;
-        if (existingDiscrepancies.has(key)) continue;
+        // Skip if we already have a discrepancy for this item
+        if (existingDiscrepancyItems.has(itemKey.toLowerCase())) continue;
 
         const severity =
           (itemConfig as any).critical
@@ -393,7 +420,7 @@ function enforceChecklistRules(analysis: any, checklist: any, config: any) {
           )} in the room.`,
         });
 
-        existingDiscrepancies.add(key);
+        existingDiscrepancyItems.add(itemKey.toLowerCase());
       }
     }
   }
