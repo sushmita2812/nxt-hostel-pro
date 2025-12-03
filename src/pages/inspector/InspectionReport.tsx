@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { toast } from 'sonner';
+import { RoomInspectionHistory } from '@/components/inspector/RoomInspectionHistory';
 import { 
   ArrowLeft, 
   Download, 
@@ -19,7 +20,8 @@ import {
   Calendar,
   MapPin,
   User,
-  Building
+  Building,
+  History
 } from 'lucide-react';
 
 interface CategoryScore {
@@ -75,11 +77,19 @@ interface ChatMessage {
 export default function InspectionReport() {
   const { inspectionId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { userRole } = useAuth();
   const [inspection, setInspection] = useState<any>(null);
   const [issues, setIssues] = useState<any[]>([]);
   const [media, setMedia] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  
+  // Check if we came from history view
+  const fromHistory = location.state?.fromHistory;
+  const historyRoomId = location.state?.roomId;
+  const historyRoomNumber = location.state?.roomNumber;
+  const historyUniversityName = location.state?.universityName;
 
   useEffect(() => {
     if (inspectionId) {
@@ -284,7 +294,13 @@ export default function InspectionReport() {
               variant="ghost"
               size="icon"
               className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden shrink-0"
-              onClick={() => navigate(-1)}
+              onClick={() => {
+                if (fromHistory && historyRoomId) {
+                  setHistoryOpen(true);
+                } else {
+                  navigate(-1);
+                }
+              }}
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
@@ -301,6 +317,17 @@ export default function InspectionReport() {
             </div>
           </div>
           <div className="flex gap-2 print:hidden shrink-0">
+            {fromHistory && (
+              <Button 
+                variant="secondary" 
+                size="sm" 
+                onClick={() => setHistoryOpen(true)} 
+                className="text-xs sm:text-sm"
+              >
+                <History className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
+                <span className="hidden sm:inline">History</span>
+              </Button>
+            )}
             <Button variant="secondary" size="sm" onClick={handlePrint} className="text-xs sm:text-sm">
               <Printer className="w-3 h-3 sm:w-4 sm:h-4 sm:mr-2" />
               <span className="hidden sm:inline">Print</span>
@@ -758,6 +785,20 @@ export default function InspectionReport() {
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
+      
+      {/* Room History Modal */}
+      {historyRoomId && (
+        <RoomInspectionHistory
+          open={historyOpen}
+          onClose={() => {
+            setHistoryOpen(false);
+            navigate(-1);
+          }}
+          roomId={historyRoomId}
+          roomNumber={historyRoomNumber || inspection?.rooms?.room_number || ''}
+          universityName={historyUniversityName || inspection?.rooms?.universities?.name || ''}
+        />
+      )}
     </div>
   );
 }

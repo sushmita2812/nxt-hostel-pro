@@ -59,6 +59,47 @@ export default function NewInspection() {
       toast.error('Please fill all required fields');
       return;
     }
+    
+    // Check if all assigned rooms for this hostel type are already completed
+    if (selectedUniversity && formData.hostelType) {
+      const assignedRooms = formData.hostelType === 'boys' 
+        ? selectedUniversity.nxtwave_boys_hostel_rooms || 0
+        : selectedUniversity.nxtwave_girls_hostel_rooms || 0;
+      
+      if (assignedRooms > 0) {
+        // Count unique completed rooms for this hostel type
+        const { data: completedInspections } = await supabase
+          .from('inspections')
+          .select('room_id, ai_analysis')
+          .eq('status', 'submitted')
+          .in('status', ['submitted', 'approved']);
+        
+        // Filter by university and hostel type
+        const { data: rooms } = await supabase
+          .from('rooms')
+          .select('id')
+          .eq('university_id', formData.universityId);
+        
+        const roomIds = new Set(rooms?.map(r => r.id) || []);
+        const completedRoomIds = new Set<string>();
+        
+        completedInspections?.forEach(insp => {
+          if (roomIds.has(insp.room_id)) {
+            const aiAnalysis = insp.ai_analysis as any;
+            const inspHostelType = aiAnalysis?.hostelType || aiAnalysis?.video_analysis?.hostelType;
+            if (inspHostelType === formData.hostelType) {
+              completedRoomIds.add(insp.room_id);
+            }
+          }
+        });
+        
+        if (completedRoomIds.size >= assignedRooms) {
+          toast.error(`All ${assignedRooms} ${formData.hostelType} hostel rooms have been inspected. Please increase the room count in University Assignment settings to inspect more rooms.`);
+          return;
+        }
+      }
+    }
+    
     setLoading(true);
     try {
       // Check if room exists

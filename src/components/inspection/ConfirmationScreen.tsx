@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Camera, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
+import { Camera, CheckCircle, XCircle, AlertTriangle, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 
 interface ConfirmationScreenProps {
@@ -143,10 +143,28 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
 
         {analysis.discrepancies?.length > 0 && (
           <div className="space-y-3 sm:space-y-4">
-            <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-destructive" />
-              Item Discrepancies ({analysis.discrepancies.length})
-            </h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-destructive" />
+                Item Discrepancies ({analysis.discrepancies.length})
+              </h2>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const newConfirmations: Record<number, boolean> = {};
+                  (analysis.discrepancies || []).forEach((_: any, idx: number) => {
+                    newConfirmations[idx] = true;
+                  });
+                  setConfirmations(prev => ({ ...prev, ...newConfirmations }));
+                  toast.success('All discrepancies confirmed');
+                }}
+                className="text-xs sm:text-sm"
+              >
+                <CheckCheck className="h-4 w-4 mr-1" />
+                Confirm All Issues
+              </Button>
+            </div>
             {analysis.discrepancies.map((item: any, idx: number) => {
               const expected = typeof item.expected === "number" ? item.expected : 0;
               const status = getIssueStatus(idx, expected);

@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Settings, Minus, Plus, Calendar, Trash2, RotateCcw, History } from 'lucide-react';
+import { Settings, Minus, Plus, Calendar, Trash2, History } from 'lucide-react';
 import { useCriticalIssueNotifications } from '@/hooks/useCriticalIssueNotifications';
 import { OpeningTimelineNotification } from '@/components/admin/OpeningTimelineNotification';
 import { RoomInspectionHistory } from '@/components/inspector/RoomInspectionHistory';
@@ -20,6 +20,8 @@ interface UniversityAssignment {
   nxtwave_boys_hostel_rooms: number;
   nxtwave_girls_hostel_rooms: number;
   completed_rooms: number;
+  completed_boys_rooms: number;
+  completed_girls_rooms: number;
   opening_date: string | null;
 }
 
@@ -136,13 +138,22 @@ export default function InspectorDashboard() {
       // Count UNIQUE rooms (reinspections of same room don't increase done count)
       const universityStats: UniversityAssignment[] = (allUniversities || []).map(uni => {
         const uniInspections = processedInspections.filter(i => i.university_id === uni.id);
-        // Get unique room IDs that have at least one completed inspection
-        const completedRoomIds = new Set(
-          uniInspections
-            .filter(i => i.status === 'submitted' || i.status === 'approved')
-            .map(i => i.room_id)
-        );
-        const completedRooms = completedRoomIds.size;
+        
+        // Get unique room IDs that have at least one completed inspection, separated by hostel type
+        const completedBoysRoomIds = new Set<string>();
+        const completedGirlsRoomIds = new Set<string>();
+        
+        uniInspections
+          .filter(i => i.status === 'submitted' || i.status === 'approved')
+          .forEach(i => {
+            if (i.hostel_type === 'boys') {
+              completedBoysRoomIds.add(i.room_id);
+            } else if (i.hostel_type === 'girls') {
+              completedGirlsRoomIds.add(i.room_id);
+            }
+          });
+        
+        const completedRooms = completedBoysRoomIds.size + completedGirlsRoomIds.size;
         
         return {
           id: uni.id,
@@ -152,6 +163,8 @@ export default function InspectorDashboard() {
           nxtwave_boys_hostel_rooms: (uni as any).nxtwave_boys_hostel_rooms || 0,
           nxtwave_girls_hostel_rooms: (uni as any).nxtwave_girls_hostel_rooms || 0,
           completed_rooms: completedRooms,
+          completed_boys_rooms: completedBoysRoomIds.size,
+          completed_girls_rooms: completedGirlsRoomIds.size,
           opening_date: uni.opening_date,
         };
       });
@@ -182,11 +195,14 @@ export default function InspectorDashboard() {
         setAvgTimePerRoom(0);
       }
 
-      // Count critical issues found today
-      const criticalToday = processedInspections.filter(
-        i => new Date(i.created_at) >= today && i.critical_issues_count > 0
-      ).reduce((sum, i) => sum + i.critical_issues_count, 0);
-      setCriticalIssuesFound(criticalToday);
+      // Count ALL open critical issues (not just today)
+      const { data: allOpenCriticalIssues } = await supabase
+        .from('issues')
+        .select('id, status')
+        .eq('severity', 'critical')
+        .eq('status', 'open');
+      
+      setCriticalIssuesFound(allOpenCriticalIssues?.length || 0);
 
     } catch (error: any) {
       toast.error('Failed to load dashboard data');
@@ -432,7 +448,7 @@ export default function InspectorDashboard() {
             </div>
             <p className="text-2xl sm:text-4xl font-bold">{criticalIssuesFound}</p>
             <p className="text-red-100 text-xs sm:text-sm font-medium">Critical</p>
-            <p className="text-red-200/70 text-[10px] sm:text-xs mt-1">Issues today</p>
+            <p className="text-red-200/70 text-[10px] sm:text-xs mt-1">Open issues</p>
           </div>
           
           <div className="bg-gradient-to-br from-slate-500 to-gray-600 rounded-xl sm:rounded-2xl shadow-lg p-3 sm:p-5 text-white hover:shadow-xl transition-shadow">
@@ -449,9 +465,11 @@ export default function InspectorDashboard() {
         <div className="mb-4 sm:mb-8">
           <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">📊 University Assignments</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                {universities.map(uni => {
+              {universities.map(uni => {
               const totalAssignedRooms = uni.nxtwave_boys_hostel_rooms + uni.nxtwave_girls_hostel_rooms;
               const uniProgress = totalAssignedRooms > 0 ? Math.round((uni.completed_rooms / totalAssignedRooms) * 100) : 0;
+              const boysProgress = uni.nxtwave_boys_hostel_rooms > 0 ? Math.round((uni.completed_boys_rooms / uni.nxtwave_boys_hostel_rooms) * 100) : 0;
+              const girlsProgress = uni.nxtwave_girls_hostel_rooms > 0 ? Math.round((uni.completed_girls_rooms / uni.nxtwave_girls_hostel_rooms) * 100) : 0;
               return (
                 <div 
                   key={uni.id}
@@ -504,7 +522,36 @@ export default function InspectorDashboard() {
                     </div>
                   </div>
                   
-                  {/* Completed Progress */}
+                  {/* Separate Completion Progress for Boys and Girls */}
+                  <div className="space-y-2 mb-3">
+                    {/* Boys Progress */}
+                    {uni.nxtwave_boys_hostel_rooms > 0 && (
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-semibold text-blue-700">👨 Boys: {uni.completed_boys_rooms}/{uni.nxtwave_boys_hostel_rooms}</span>
+                          <span className={`font-bold px-1.5 py-0.5 rounded ${boysProgress >= 100 ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>{boysProgress}%</span>
+                        </div>
+                        <div className="bg-blue-100 rounded-full h-1.5 overflow-hidden">
+                          <div className={`h-full rounded-full transition-all ${boysProgress >= 100 ? 'bg-green-500' : 'bg-blue-500'}`} style={{ width: `${Math.min(boysProgress, 100)}%` }} />
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Girls Progress */}
+                    {uni.nxtwave_girls_hostel_rooms > 0 && (
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-semibold text-pink-700">👩 Girls: {uni.completed_girls_rooms}/{uni.nxtwave_girls_hostel_rooms}</span>
+                          <span className={`font-bold px-1.5 py-0.5 rounded ${girlsProgress >= 100 ? 'bg-green-100 text-green-700' : 'bg-pink-100 text-pink-700'}`}>{girlsProgress}%</span>
+                        </div>
+                        <div className="bg-pink-100 rounded-full h-1.5 overflow-hidden">
+                          <div className={`h-full rounded-full transition-all ${girlsProgress >= 100 ? 'bg-green-500' : 'bg-pink-500'}`} style={{ width: `${Math.min(girlsProgress, 100)}%` }} />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {/* Overall Completed Progress */}
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-lg sm:text-2xl font-bold text-green-600">
                       {uni.completed_rooms} <span className="text-xs sm:text-sm text-gray-500 font-normal">done</span>
@@ -514,11 +561,11 @@ export default function InspectorDashboard() {
                       uniProgress >= 50 ? 'bg-yellow-100 text-yellow-700' :
                       'bg-gray-100 text-gray-700'
                     }`}>
-                      {uniProgress}%
+                      Overall: {uniProgress}%
                     </span>
                   </div>
                   
-                  {/* Progress Bar */}
+                  {/* Overall Progress Bar */}
                   <div className="bg-gray-200 rounded-full h-2 overflow-hidden mb-2">
                     <div 
                       className={`h-full rounded-full transition-all ${
@@ -844,10 +891,10 @@ export default function InspectorDashboard() {
                                 </button>
                                 <button
                                   onClick={() => setReinspectingInspection(inspection)}
-                                  className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
-                                  title="Reinspect this room"
+                                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-sm transition-colors inline-flex items-center gap-2"
+                                  title="New inspection for this room"
                                 >
-                                  <RotateCcw className="w-4 h-4" />
+                                  <Plus className="w-4 h-4" />
                                 </button>
                               </>
                             )}
@@ -967,9 +1014,9 @@ export default function InspectorDashboard() {
                             </button>
                             <button
                               onClick={() => setReinspectingInspection(inspection)}
-                              className="px-3 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
+                              className="px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-xs transition-colors inline-flex items-center justify-center gap-1"
                             >
-                              <RotateCcw className="w-3 h-3" />
+                              <Plus className="w-3 h-3" />
                             </button>
                           </>
                         )}
