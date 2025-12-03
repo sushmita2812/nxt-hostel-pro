@@ -15,6 +15,21 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
   const [confirmations, setConfirmations] = useState<Record<number, boolean | number>>({});
   const [evidencePhotos, setEvidencePhotos] = useState<Record<number, File[]>>({});
 
+  // Deduplicate issues - combine similar items into single entries
+  const deduplicateIssues = (items: any[]) => {
+    const seen = new Map<string, any>();
+    items?.forEach((item) => {
+      const key = item.item?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
+      if (!seen.has(key)) {
+        seen.set(key, item);
+      }
+    });
+    return Array.from(seen.values());
+  };
+
+  const uniqueDiscrepancies = deduplicateIssues(analysis.discrepancies || []);
+  const uniqueConditionIssues = deduplicateIssues(analysis.condition_issues || []);
+
   const getSeverityColor = (severity: string) => {
     switch (severity) {
       case 'critical': return 'destructive';
@@ -72,7 +87,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
   };
 
   const canProceed = () => {
-    const discrepancyCount = analysis.discrepancies?.length || 0;
+    const discrepancyCount = uniqueDiscrepancies.length;
 
     // Every discrepancy must be explicitly confirmed (YES/NO or exact count)
     const allDiscrepanciesConfirmed = Array.from({ length: discrepancyCount }).every(
@@ -84,9 +99,9 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
   };
 
   const handleSubmit = () => {
-    const discrepancyCount = analysis.discrepancies?.length || 0;
+    const discrepancyCount = uniqueDiscrepancies.length;
 
-    const discrepancyIssues = (analysis.discrepancies || []).map((d: any, idx: number) => {
+    const discrepancyIssues = uniqueDiscrepancies.map((d: any, idx: number) => {
       const confirmationValue = confirmations[idx];
       
       // Get actual count from inspector input or AI's found value
@@ -121,7 +136,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
       };
     });
 
-    const conditionIssues = (analysis.condition_issues || []).map((i: any, idx: number) => ({
+    const conditionIssues = uniqueConditionIssues.map((i: any, idx: number) => ({
       ...i,
       confirmed: true,
       evidence: evidencePhotos[discrepancyCount + idx] || [],
@@ -141,19 +156,19 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
           </p>
         </div>
 
-        {analysis.discrepancies?.length > 0 && (
+        {uniqueDiscrepancies.length > 0 && (
           <div className="space-y-3 sm:space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-destructive" />
-                Item Discrepancies ({analysis.discrepancies.length})
+                Item Discrepancies ({uniqueDiscrepancies.length}) <span className="text-destructive">*</span>
               </h2>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
                   const newConfirmations: Record<number, boolean> = {};
-                  (analysis.discrepancies || []).forEach((_: any, idx: number) => {
+                  uniqueDiscrepancies.forEach((_: any, idx: number) => {
                     newConfirmations[idx] = true;
                   });
                   setConfirmations(prev => ({ ...prev, ...newConfirmations }));
@@ -165,7 +180,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
                 Confirm All Issues
               </Button>
             </div>
-            {analysis.discrepancies.map((item: any, idx: number) => {
+            {uniqueDiscrepancies.map((item: any, idx: number) => {
               const expected = typeof item.expected === "number" ? item.expected : 0;
               const status = getIssueStatus(idx, expected);
               
@@ -220,7 +235,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
 
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm whitespace-nowrap font-medium">Actual count present:</span>
+                    <span className="text-sm whitespace-nowrap font-medium">Actual count present: <span className="text-destructive">*</span></span>
                     <Input
                       type="number"
                       min="0"
@@ -291,17 +306,17 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
           </div>
         )}
 
-        {analysis.condition_issues?.length > 0 && (
+        {uniqueConditionIssues.length > 0 && (
           <div className="space-y-3 sm:space-y-4">
             <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2">
               <Camera className="h-5 w-5 text-primary" />
-              Condition Issues - Photo Evidence Required ({analysis.condition_issues.length})
+              Condition Issues ({uniqueConditionIssues.length})
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground bg-amber-50 dark:bg-amber-950 p-3 rounded-lg border border-amber-200 dark:border-amber-800">
               📸 <strong>Important:</strong> Take clear photos showing the issue for each item below. Photos will appear in the final inspection report.
             </p>
-            {analysis.condition_issues.map((issue: any, idx: number) => {
-              const issueIndex = (analysis.discrepancies?.length || 0) + idx;
+            {uniqueConditionIssues.map((issue: any, idx: number) => {
+              const issueIndex = uniqueDiscrepancies.length + idx;
               const photos = evidencePhotos[issueIndex] || [];
 
               return (
@@ -383,7 +398,7 @@ export default function ConfirmationScreen({ analysis, onConfirmAll }: Confirmat
           <div className="max-w-3xl mx-auto space-y-2">
             <div className="flex items-center justify-between text-xs sm:text-sm">
               <span className="font-medium">
-                Confirmed: {Object.keys(confirmations).length} / {(analysis.discrepancies?.length || 0) + (analysis.condition_issues?.length || 0)}
+                Confirmed: {Object.keys(confirmations).length} / {uniqueDiscrepancies.length + uniqueConditionIssues.length}
               </span>
               <span className="text-muted-foreground">
                 Photos: {Object.values(evidencePhotos).flat().length}
