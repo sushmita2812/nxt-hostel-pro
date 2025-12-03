@@ -1537,6 +1537,7 @@ export default function InspectorDashboard() {
           roomNumber={historyRoom.roomNumber}
           universityName={historyRoom.universityName}
           onInspectionDeleted={fetchDashboardData}
+          canDelete={true}
         />
       )}
     </div>

@@ -812,6 +812,7 @@ export default function InspectionReport() {
           roomNumber={historyRoomNumber || inspection?.rooms?.room_number || ''}
           universityName={historyUniversityName || inspection?.rooms?.universities?.name || ''}
           onInspectionDeleted={fetchInspectionReport}
+          canDelete={true}
         />
       )}
     </div>
