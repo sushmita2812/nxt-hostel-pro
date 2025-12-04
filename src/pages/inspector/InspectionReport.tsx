@@ -304,12 +304,12 @@ export default function InspectionReport() {
       <div className="bg-primary text-primary-foreground p-3 sm:p-4 print:bg-white print:text-black print:border-b-2">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden shrink-0"
-              onClick={() => {
-                if (fromHistory && historyRoomId) {
+            {fromHistory ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden shrink-0"
+                onClick={() => {
                   // Navigate back to appropriate dashboard based on role and tell it to open history
                   let dashboardPath = '/inspector/dashboard';
                   if (userRole === 'university_admin') {
@@ -325,13 +325,21 @@ export default function InspectionReport() {
                       universityName: historyUniversityName 
                     } 
                   });
-                } else {
-                  navigate(-1);
-                }
-              }}
-            >
-              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-            </Button>
+                }}
+              >
+                <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 mr-1" />
+                <span className="hidden sm:inline">Back to History</span>
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-primary-foreground hover:bg-primary-foreground/10 print:hidden shrink-0"
+                onClick={() => navigate(-1)}
+              >
+                <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              </Button>
+            )}
             <div className="min-w-0">
               <h1 className="text-lg sm:text-2xl font-bold flex items-center gap-2 truncate">
                 Inspection Report
